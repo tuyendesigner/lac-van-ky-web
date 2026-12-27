@@ -1,15 +1,19 @@
+import { moveOf, read, wielders } from "./moves.js";
 import * as T from "three";
 import { GLTFLoader } from "./loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "./libs/meshopt_decoder.module.js";
 import { clone as cloneRig } from "./utils/SkeletonUtils.js";
 import { tailor, wardrobe } from "./gear.js";
 import { armory } from "./arms.js";
-import { plating } from "./armor.js";
-import { knightClips, whirl } from "./poses.js";
+import { crest, plating } from "./armor.js";
 // Mẫu giao từ phiên Blender: xem assets/*/GHI-CHU.md. Cast cắt theo khung hình, 30 khung mỗi giây.
 // tip: xương và điểm sinh đạn; edge: lưỡi vũ khí để vẽ vệt chém;
 // loose: [xương, phần Attack, phần Skill] đạn trong mẫu ẩn đi từ lúc game vẽ đạn bay
+// fit: hệ số giữ chiều cao cũ trong game; pace: tốc độ chạy khớp chân của mẫu (m/s), xem GHI-CHU.md
 const guests = {
   "cung-thu": {
+    fit: 0.94,
+    pace: 2.93,
     cast: [38, 62],
     length: 0.6,
     glow: 0.22,
@@ -17,12 +21,16 @@ const guests = {
     loose: ["TenCung", 0.5, 0.58],
   },
   "thanh-nu": {
+    fit: 0.94,
+    pace: 2.93,
     cast: [38, 68],
     length: 0.7,
     glow: 0.12,
     tip: ["Gay", [0, 0.763, 0]],
   },
   "hiep-sy": {
+    fit: 0.93,
+    pace: 3.07,
     cast: [40, 64],
     length: 0.65,
     glow: 0.14,
@@ -33,6 +41,8 @@ const guests = {
     ],
   },
   "phap-su": {
+    fit: 0.94,
+    pace: 2.93,
     cast: [36, 66],
     length: 0.75,
     glow: 0.14,
@@ -40,6 +50,8 @@ const guests = {
     loose: ["CauLua", 0, 0.54],
   },
   "chien-binh": {
+    fit: 0.94,
+    pace: 3.32,
     cast: [40, 66],
     length: 0.7,
     glow: 0.16,
@@ -49,19 +61,23 @@ const guests = {
       ["VuKhi", [0, 1.05, 0]],
     ],
   },
-  // Lưỡi hái: vệt chém nằm giữa gốc lưỡi và mũi lưỡi
+  // Đại đao: vệt chém nằm giữa gốc lưỡi và mũi lưỡi
   "ky-sy": {
+    fit: 0.93,
+    pace: 2.93,
     cast: [40, 66],
     length: 0.65,
     glow: 0.14,
-    tip: ["VuKhi", [0.45, 0.72, -0.08]],
+    tip: ["VuKhi", [0.218, 1.335, -0.04]],
     edge: [
-      ["VuKhi", [0.044, 0.858, -0.008]],
-      ["VuKhi", [0.704, 0.455, -0.129]],
+      ["VuKhi", [0.02, 0.64, -0.004]],
+      ["VuKhi", [0.218, 1.335, -0.04]],
     ],
   },
   // Ba vuốt ở tay trái: vệt chém quét từ mũi vuốt 1 tới mũi vuốt 3
   "ky-su": {
+    fit: 0.94,
+    pace: 2.93,
     cast: [40, 66],
     length: 0.65,
     glow: 0.16,
@@ -72,6 +88,8 @@ const guests = {
     ],
   },
   javeliner: {
+    fit: 0.95,
+    pace: 2.93,
     cast: [38, 64],
     length: 0.65,
     glow: 0.14,
@@ -969,15 +987,8 @@ function limber(body) {
     },
   };
 }
-// Thiếu mẫu nào thì dùng mẫu cũ cùng nghề
-const spares = {
-  "hiep-sy": "knight",
-  knight: "thien-kiem",
-  "cung-thu": "tho-san",
-  "phap-su": "dan-tinh",
-};
-// Chuyển động chân của mẫu khớp 2,9 m/s, nhân vật trong game chạy 5 m/s
-const STRIDE = 5 / 2.9;
+// Nhân vật trong game chạy 5 m/s
+const SPEED = 5;
 function welcome(gltf, name) {
   const { cast, glow, edge } = guests[name],
     swaps = new Map();
@@ -1004,7 +1015,7 @@ function welcome(gltf, name) {
     ];
   if (edge) gltf.paths = sweep(gltf, edge);
 }
-// Vệt chém của mẫu cận chiến: dò vị trí lưỡi vũ khí suốt động tác, dạng giống paths của knightClips
+// Vệt chém của mẫu cận chiến: dò vị trí lưỡi vũ khí suốt động tác: mỗi mốc hai điểm chân lưỡi và mũi lưỡi
 function sweep(gltf, edge) {
   const rig = cloneRig(gltf.scene),
     ends = edge.map(([bone, at]) => [rig.getObjectByName(bone), at]),
@@ -1028,12 +1039,20 @@ function sweep(gltf, edge) {
   return paths;
 }
 const assets = new Map(),
-  loader = new GLTFLoader();
+  loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const required = ["Idle", "Run", "Attack", "Death"];
+// Mạng chậm hay chập chờn thì thử lại tới khi được, không dùng hình thay thế nào khác
 async function load(name) {
+  for (let wait = 1000; ; wait = Math.min(15000, wait * 2)) {
+    if (await fetchModel(name)) return;
+    if (!guests[name]) return;
+    await new Promise((done) => setTimeout(done, wait));
+  }
+}
+async function fetchModel(name) {
   try {
     const res = await fetch("./assets/" + name + ".glb", {
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(120000),
     });
     if (!res.ok) throw Error("HTTP " + res.status);
     const gltf = await loader.parseAsync(await res.arrayBuffer(), "./assets/");
@@ -1043,35 +1062,14 @@ async function load(name) {
       )
     )
       throw Error("Thiếu hoạt ảnh");
-    // Không có bản đồ phản xạ trong cảnh di động. Giữ phần sáng khuếch tán trên thép.
-    if (name === "knight") {
-      const materials = new Set();
-      gltf.scene.traverse((o) => {
-        if (o.isSkinnedMesh) materials.add(o.material);
-      });
-      if (!materials.size) throw Error("Thiếu bộ xương Hiệp Sĩ");
-      for (const mat of materials) mat.metalness *= 0.46;
-      const { clips, paths } = knightClips(gltf.scene);
-      gltf.animations = [
-        ...gltf.animations.filter((c) => !clips.some((m) => m.name === c.name)),
-        ...clips,
-      ];
-      gltf.paths = paths;
+    if (guests[name]) {
+      welcome(gltf, name);
+      tailor(gltf.scene, name);
     }
-    // Tự sáng nhẹ để áo tối vẫn nổi trên nền khi nhìn từ xa
-    if (guests[name]) welcome(gltf, name);
-    else if (name !== "lang-tro")
-      gltf.scene.traverse((o) => {
-        if (!o.isMesh || !o.material.map) return;
-        o.material.emissiveMap = o.material.map;
-        o.material.emissive.setScalar(name === "dan-tinh" ? 0.6 : 0.3);
-      });
-    if (name !== "lang-tro" && name !== "thien-kiem") tailor(gltf.scene, name);
     assets.set(name, gltf);
-    return;
+    return true;
   } catch (error) {
-    console.warn("Dùng mẫu dự phòng " + name, error);
-    if (spares[name]) return summon(spares[name]);
+    console.warn("Chưa tải được mẫu " + name, error);
   }
 }
 // Mỗi mẫu chỉ tải khi cần tới, và chỉ tải một lần
@@ -1081,14 +1079,6 @@ export function summon(name) {
   return calls.get(name);
 }
 export const loadClassic = () => summon("lang-tro");
-// Mẫu của nghề, hoặc mẫu dự phòng gần nhất đã tải được
-export function standIn(name) {
-  for (; name; name = spares[name]) {
-    const g = classic(name);
-    if (g) return g;
-  }
-  return null;
-}
 function paint(size, fn) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -1122,34 +1112,25 @@ const slashMap = paint(256, (c) => {
     c.fillRect(0, y, 256, 2);
   }
 });
-const TRAIL = 24,
-  AXIS_X = new T.Vector3(1, 0, 0);
-// Tư thế ngồi khoanh chân, xoay từng khớp theo hướng trong khung của thân nên dùng chung cho ba bộ xương
-const seats = {
-  knight: ["Pelvis", "Thigh.", "Shin.", "Foot.", "Upper.", "Fore.", "Hand."],
-  guest: [
-    "pelvis",
-    "thigh_",
-    "calf_",
-    "foot_",
-    "upperarm_",
-    "lowerarm_",
-    "hand_",
-  ],
-  other: ["Hips", "Hip", "Knee", "Foot", "Arm", "Fore", "Hand"],
-};
-function seat(body, name) {
-  // GLTFLoader bỏ dấu chấm trong tên khớp
-  const guest = guests[name],
-    find = (key) =>
-      body.getObjectByName(key.replace(".", "")) || body.getObjectByName(key),
-    [hips, thigh, shin, foot, upper, fore, hand] =
-      seats[guest ? "guest" : name] || seats.other,
+const TRAIL = 24;
+// Tư thế ngồi khoanh chân, xoay từng khớp theo hướng trong khung của thân. Thứ tự: hông, đùi, cẳng, bàn chân, tay
+const seats = [
+  "pelvis",
+  "thigh_",
+  "calf_",
+  "foot_",
+  "upperarm_",
+  "lowerarm_",
+  "hand_",
+];
+function seat(body) {
+  const find = (key) => body.getObjectByName(key),
+    [hips, thigh, shin, foot, upper, fore, hand] = seats,
     base = find(hips),
     links = [];
   for (const [side, s] of [
-    [guest ? "l" : "L", 1],
-    [guest ? "r" : "R", -1],
+    ["l", 1],
+    ["r", -1],
   ]) {
     links.push(
       [find(thigh + side), find(shin + side), [0.74 * s, -0.06, 0.67]],
@@ -1157,16 +1138,9 @@ function seat(body, name) {
       [find(upper + side), find(fore + side), [0.42 * s, -0.86, 0.28]],
       [find(fore + side), find(hand + side), [0.1 * s, -0.3, 0.95]],
     );
-    for (const [part, z] of [
-      ["SkirtF", 0.72],
-      ["SkirtB", -0.6],
-    ]) {
-      const a = find(part + side);
-      if (a) links.push([a, find(part + side + "2"), [0.68 * s, -0.1, z]]);
-    }
   }
   // Tà váy xòe quanh người, không rủ xuyên nền
-  if (guest && base) {
+  if (base) {
     body.updateWorldMatrix(true, true);
     const hub = body.worldToLocal(base.getWorldPosition(new T.Vector3()));
     for (const row of ["L1", "L2", "L3", "R1", "R2", "R3", "S", "T"]) {
@@ -1221,17 +1195,12 @@ function seat(body, name) {
       posed = true;
       body.updateWorldMatrix(true, true);
       body.getWorldQuaternion(frame);
-      if (guest) {
-        // Khớp gốc của mẫu này nằm nghiêng nên hạ người theo trục đứng của thân
-        base.getWorldPosition(a);
-        body.worldToLocal(a);
-        a.y += (0.17 - a.y) * e;
-        base.position.copy(base.parent.worldToLocal(body.localToWorld(a)));
-        base.updateWorldMatrix(false, true);
-      } else {
-        base.position.y += (0.17 - base.position.y) * e;
-        body.updateWorldMatrix(true, true);
-      }
+      // Khớp gốc của mẫu này nằm nghiêng nên hạ người theo trục đứng của thân
+      base.getWorldPosition(a);
+      body.worldToLocal(a);
+      a.y += (0.17 - a.y) * e;
+      base.position.copy(base.parent.worldToLocal(body.localToWorld(a)));
+      base.updateWorldMatrix(false, true);
       for (const [bone, tip, dir] of links) {
         bone.getWorldPosition(a);
         tip.getWorldPosition(b);
@@ -1259,14 +1228,10 @@ export function classic(name) {
   if (!source) return null;
   const wolf = name === "lang-tro",
     g = new T.Group();
-  const knight = name === "knight",
-    guest = guests[name],
-    rigged = knight || guest || name === "tho-san" || name === "dan-tinh";
-  const body = rigged ? cloneRig(source.scene) : source.scene.clone(true);
+  const guest = guests[name],
+    body = guest ? cloneRig(source.scene) : source.scene.clone(true);
   body.position.y = 0.075;
-  body.scale.setScalar(
-    (guest && SCALE) || (wolf ? 0.92 : knight ? 1.15 : 1.05),
-  );
+  body.scale.setScalar(guest ? SCALE * guest.fit : 0.92);
   body.traverse((o) => {
     // Khung bao theo thế nghỉ, kiếm vung ra ngoài vẫn phải vẽ
     if (o.isSkinnedMesh) o.frustumCulled = false;
@@ -1281,7 +1246,7 @@ export function classic(name) {
       if (!source.trails.has(key)) source.trails.set(key, sweep(source, edge));
       return source.trails.get(key);
     });
-  if (rigged) {
+  if (guest) {
     const plates = plating(body, name),
       dress = wardrobe(body, name);
     g.wear = (look) => {
@@ -1289,6 +1254,11 @@ export function classic(name) {
       plates?.(look);
       dress(look);
     };
+  }
+  // Ba kiểu đầu, mỗi lúc chỉ hiện một; lên hạng thì đổi sang đầu của hạng đó
+  if (guest) {
+    g.crown = crest(body, name);
+    g.crown();
   }
   const mixer = new T.AnimationMixer(body);
   const actions = Object.fromEntries(
@@ -1313,7 +1283,8 @@ export function classic(name) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.067;
   g.add(shadow);
-  let slash;
+  let slash,
+    spent = false;
   if (wolf) {
     g.demon = body;
     g.health = new T.Group();
@@ -1369,16 +1340,21 @@ export function classic(name) {
     lastCd = 0,
     second = false,
     clip = "Attack";
-  // Khớp ngực ngửa ra khi bắn lên trời, dùng cho kỹ năng của Thợ Săn
-  const chest = body.getObjectByName("Chest"),
-    tilt = new T.Quaternion(),
-    [arrow, shot, thrown] = guest?.loose || [],
+  const [arrow, shot, thrown] = guest?.loose || [],
     nocked = arrow && body.getObjectByName(arrow),
     held = nocked?.scale.clone();
   if (guest) {
     const bone = body.getObjectByName(guest.tip[0]),
       at = new T.Vector3(...guest.tip[1]);
     if (bone) g.tip = () => arms?.tip?.() || bone.localToWorld(at.clone());
+  }
+  // Lao rời tay: g.loosed = [lúc ném, lúc trúng]; trong khoảng đó tay không cầm gì
+  if (name === "javeliner" && nocked) {
+    const size = new T.Vector3();
+    g.spear = () => {
+      nocked.parent.getWorldScale(size);
+      return arms?.copy?.(size.x * held.x) || null;
+    };
   }
   // Tâm lộn ngang hông, tính từ gốc thân
   const HIP = 1.05,
@@ -1455,12 +1431,52 @@ export function classic(name) {
         o.isSkinnedMesh ? o.bindMatrix : o.matrixWorld,
       );
   }
-  const relax = rigged ? seat(body, name) : null,
+  const relax = guest ? seat(body) : null,
     joints = guest ? limber(body) : null;
+  // Vệt chém của quỹ đạo: lấy lại các vị trí lưỡi vừa đi qua trong khoảng một phần tám giây
+  function trail(move, t) {
+    const span = arms.edge,
+      window = t < 1 ? 130 / g.vault.air : 130 / (g.vault.rest || LAND),
+      pos = slash.geometry.attributes.position,
+      turns = (g.vault.turns || 1) * Math.PI * 2,
+      yaw = (u) => (move.yaw ? curve(move.yaw, u) * turns : 0),
+      here = yaw(t),
+      ends = (u) => {
+        const [x, y, z, ...aim] = read(move.blade, u),
+          k = 1 / Math.hypot(...aim),
+          a = yaw(u) - here,
+          c = Math.cos(a),
+          s = Math.sin(a);
+        return span.slice(0, 2).map((far) => {
+          const px = x + aim[0] * k * far,
+            pz = z + aim[2] * k * far;
+          return [px * c + pz * s, y + aim[1] * k * far, pz * c - px * s];
+        });
+      };
+    slash.visible = false;
+    if (!span || g.vault.act === "flip" || t > 1.4) return;
+    const now = ends(t),
+      old = ends(Math.max(0, t - window)),
+      far = Math.hypot(...now[1].map((v, i) => v - old[1][i])),
+      fresh = Math.min(1, Math.max(0, (far - 0.35) / 0.7));
+    if (!fresh) return;
+    slash.visible = true;
+    slash.rotation.copy(body.rotation);
+    slash.position.copy(body.position);
+    for (let i = 0; i <= TRAIL; i++) {
+      const [a, b] = ends(Math.max(0, t - window * (1 - i / TRAIL)));
+      pos.array.set([...a, ...b], i * 6);
+    }
+    pos.needsUpdate = true;
+    slash.material.opacity = 0.85 * fresh;
+  }
   // Nghiêng trước rồi mới lộn
   body.rotation.order = "ZXY";
   g.animate = (time, moving, cd, dead = false, sit = false) => {
-    const dt = lastTime === null ? 0 : Math.min(0.1, (time - lastTime) * 0.001);
+    const dt =
+      lastTime === null
+        ? 0
+        : Math.max(0, Math.min(0.1, (time - lastTime) * 0.001));
     lastTime = time;
     // g.vault: { from, air, rest, turns, act, big } do game.js đặt khi ra chiêu có động tác riêng
     const rest = g.vault?.rest || LAND;
@@ -1474,6 +1490,9 @@ export function classic(name) {
           ? past / g.vault.air
           : 1 + (past - g.vault.air) / rest);
     const strike = cd > lastCd && !(g.vault && current === "Attack");
+    // Động tác riêng đã diễn xong thì thôi, không vung thêm nhát của mẫu
+    if (g.vault) spent = true;
+    else if (strike) spent = false;
     if (strike) {
       second = !second;
       clip = g.power && actions.Skill ? "Skill" : "Attack";
@@ -1483,7 +1502,7 @@ export function classic(name) {
       ? "Death"
       : g.vault
         ? "Attack"
-        : cd > (wolf ? 14 : 0)
+        : cd > (wolf ? 14 : 0) && !spent
           ? clip
           : moving
             ? "Run"
@@ -1505,25 +1524,45 @@ export function classic(name) {
     // Hết thể lực thì bước chậm lại
     if (actions.Run && !wolf)
       actions.Run.timeScale =
-        (g.tired ? 0.55 : 1) * (guest ? STRIDE / SCALE : 1);
+        (g.tired ? 0.55 : 1) *
+        (g.swift || 1) *
+        (guest ? SPEED / (guest.pace * SCALE * guest.fit) : 1);
     joints?.undo();
     relax?.undo();
     arms?.undo();
     // Giữ thế cầm vũ khí đầu đòn chém, phần còn lại do joints bẻ khớp
     if (g.vault) actions.Attack.time = 0;
+    const move =
+      g.vault && !dead && arms && wielders.test(name)
+        ? moveOf(name, g.vault, arms.hands())
+        : null;
     mixer.update(dt);
-    arms?.pose(dt, time, { fight, dead, sit });
+    arms?.pose(dt, time, {
+      fight,
+      dead,
+      sit,
+      moving,
+      hall: g.hall,
+      vault: !!g.vault,
+      move,
+      t: vault,
+      spinning: !!move?.yaw && vault > 0.1 && vault < 1,
+    });
     relax?.pose(dt, sit && !dead);
     const phase = fight
       ? actions[key].time / actions[key].getClip().duration
       : 0;
-    if (!wolf) body.rotation.y = key === "Skill" && !guest ? whirl(phase) : 0;
+    if (!wolf) body.rotation.y = 0;
     if (g.vault || g.aloft) {
       g.aloft = !!g.vault;
       // Nghiêng về phía mặt vòng lộn quay ra máy quay (đặt ở phía +z, trên cao)
       if (g.vault && (vault < 0.1 || !g.vault.side))
         g.vault.side = Math.sin(g.rotation.y) > 0 ? -1 : 1;
-      const act = acts[g.vault?.act] || leap,
+      const act = move
+          ? g.vault.act === "flip"
+            ? leap
+            : move
+          : acts[g.vault?.act] || leap,
         at = (key) => (g.vault && act[key] ? curve(act[key], vault) : 0),
         a = !g.vault
           ? 0
@@ -1543,9 +1582,23 @@ export function classic(name) {
         -HIP * Math.sin(a),
       );
       shadow.scale.setScalar(1 - 0.22 * Math.max(0, lift));
-      arms?.swell(1 + at("swell") * ((g.vault?.big || 1) - 1));
+      if (move && g.vault.big > 1)
+        arms?.swell(
+          1 +
+            curve(
+              [
+                [0, 0],
+                [0.5, 1],
+                [1.4, 1],
+                [1.8, 0],
+              ],
+              vault,
+            ) *
+              (g.vault.big - 1),
+        );
+      else arms?.swell(1 + at("swell") * ((g.vault?.big || 1) - 1));
       shadow.position.x = body.position.x;
-      if (g.vault)
+      if (g.vault && !move)
         joints?.pose(
           vault,
           act,
@@ -1556,17 +1609,22 @@ export function classic(name) {
     }
 
     // Tên đã rời dây thì game vẽ mũi tên bay, tên trong mẫu ẩn đi
-    if (nocked && shot && !fight) nocked.scale.copy(held);
-    if (nocked && fight && phase > (key === "Skill" ? thrown : shot))
-      nocked.scale.setScalar(0);
-    if (fight && g.power && name === "tho-san" && chest)
-      chest.quaternion.premultiply(
-        tilt.setFromAxisAngle(
-          AXIS_X,
-          -0.75 * Math.sin(Math.PI * Math.min(1, phase * 1.25)),
-        ),
-      );
-    if (slash) {
+    // Cung chỉ lắp tên lúc bắn
+    if (nocked && shot && !fight)
+      name === "cung-thu" ? nocked.scale.setScalar(0) : nocked.scale.copy(held);
+    if (g.loosed) {
+      const now = performance.now(),
+        [from, until] = g.loosed;
+      nocked?.scale.copy(held);
+      if (now > from && now < until) nocked?.scale.setScalar(0);
+      if (now > until + 400) g.loosed = null;
+    } else if (nocked && fight)
+      phase > (key === "Skill" ? thrown : shot)
+        ? nocked.scale.setScalar(0)
+        : nocked.scale.copy(held);
+    if (slash && !move) {
+      slash.rotation.set(0, 0, 0);
+      slash.position.set(0, REST, 0);
       const path = (arms?.paths || source.paths)?.[key];
       const head = Math.min(phase, key === "Skill" ? 0.84 : 0.74),
         span = key === "Skill" ? 0.2 : 0.3,
@@ -1590,6 +1648,7 @@ export function classic(name) {
           Math.min(1, (0.95 - phase) / 0.22) * (g.power ? 1 : 0.85);
       }
     }
+    if (slash && move) trail(move, vault);
     ghosts(time);
     // Bóng đổ nằm dưới thân khi đã ngã
     const fall = dead && !guest ? Math.min(1, actions.Death.time / 0.8) : 0;
@@ -1604,7 +1663,7 @@ export function classic(name) {
     haunt?.root.removeFromParent();
     mixer.stopAllAction();
     mixer.uncacheRoot(body);
-    if (rigged)
+    if (guest)
       body.traverse((o) => {
         if (o.isSkinnedMesh) o.skeleton.dispose();
       });
@@ -1696,89 +1755,3 @@ const masonry = paint(512, (c) => {
 });
 masonry.wrapS = masonry.wrapT = T.RepeatWrapping;
 masonry.repeat.set(2, 2);
-const bronze = paint(512, (c) => {
-  const g = c.createLinearGradient(0, 0, 0, 256);
-  for (const [p, color] of [
-    [0, "#322d28"],
-    [0.24, "#ab7140"],
-    [0.48, "#735531"],
-    [0.8, "#4a4431"],
-    [1, "#c78c4b"],
-  ])
-    g.addColorStop(p, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 256, 256);
-  for (const y of [8, 29, 48, 191, 214, 243]) {
-    c.fillStyle = "#362c23";
-    c.fillRect(0, y, 256, 7);
-    c.fillStyle = "#e1ac60";
-    c.fillRect(0, y, 256, 3);
-  }
-  for (let i = 0; i < 4; i++) {
-    c.save();
-    c.translate(i * 64, 0);
-    stroke(
-      c,
-      "#382e24",
-      7,
-      "M0 105L32 66L64 105L32 178Z M16 110L32 90L48 110L32 145Z",
-    );
-    stroke(
-      c,
-      "#f0c77b",
-      3,
-      "M0 102L32 63L64 102L32 175Z M16 107L32 87L48 107L32 142Z",
-    );
-    fill(c, "#52837a", "M24 110L32 97L40 110L32 130Z");
-    c.restore();
-  }
-});
-const wood = paint(256, (c) => {
-  c.fillStyle = "#6d2c21";
-  c.fillRect(0, 0, 256, 256);
-  for (let x = 0; x < 256; x += 32) {
-    c.save();
-    c.translate(x, 0);
-    stroke(c, "#321d19", 5, "M1 0V256M22 14Q0 96 16 148T13 233");
-    stroke(c, "#b56238", 2, "M6 0V256M26 14Q4 96 20 148T17 233");
-    c.restore();
-  }
-});
-export function sanctuary(scene) {
-  const group = new T.Group();
-  scene.add(group);
-  const mat = (map, color = 0xffffff) =>
-    new T.MeshLambertMaterial({ map, color });
-  const stone = mat(masonry),
-    metal = mat(bronze),
-    timber = mat(wood),
-    slate = mat(masonry, 0x586778);
-  function place(geo, m, x, y, z) {
-    const o = new T.Mesh(geo, m);
-    o.position.set(x, y, z);
-    group.add(o);
-    return o;
-  }
-  const box = (m, x, y, z, w, h, d) =>
-    place(new T.BoxGeometry(w, h, d), m, x, y, z);
-  for (const s of [-1, 1]) {
-    const x = s * 2.38;
-    box(stone, x, 0.51, -10.92, 1.12, 1.02, 1.15);
-    box(timber, x, 2.31, -10.92, 0.65, 3.16, 0.66);
-    for (const y of [1.04, 3.56]) box(metal, x, y, -10.92, 0.87, 0.33, 0.88);
-    box(stone, s * 4.42, 0.57, -11.06, 2.85, 1.14, 0.7);
-    box(slate, s * 4.42, 1.14, -11.06, 3.01, 0.18, 0.92);
-  }
-  box(timber, 0, 3.9, -10.92, 6.86, 0.48, 1.04);
-  box(metal, 0, 3.64, -10.92, 5.96, 0.144, 1.12);
-  for (const s of [-1, 1]) {
-    const y = 4.51;
-    box(slate, 0, y, -10.92 + s * 0.76, 7.47, 0.23, 1.91).rotation.x = s * 0.46;
-    box(metal, 0, 4.07, -10.92 + s * 1.61, 7.51, 0.147, 0.14);
-  }
-  box(metal, 0, 4.99, -10.92, 7.59, 0.21, 0.24);
-  place(new T.CylinderGeometry(0.43, 0.71, 1.59, 20), metal, 0, 2.84, -10.92);
-  place(new T.CylinderGeometry(0.71, 0.95, 0.42, 20), metal, 0, 1.91, -10.92);
-  place(new T.SphereGeometry(0.157, 8, 6), metal, 0, 1.57, -10.92);
-  return group;
-}

@@ -1,4 +1,5 @@
 // Hành trang: ô trang bị trên người, thuộc tính và túi đồ.
+import { auraOf } from "./glow.js";
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
 // Hình vẽ riêng cho từng loại, khung 24 × 24
@@ -73,6 +74,8 @@ const shapes = {
     "M7 15a3 3 0 10-1 5 3 3 0 001-5zM8 14l5-7M11 16l3-4M18 14a2.500 2.500 0 10-1 4M19 13l3-5M13 3l2-2M17 5l2-3",
   auto: "M4 4l11 11M4 4v3l9 9M20 4L9 15M20 4v3l-9 9M6 14l4 4M18 14l-4 4M7 17l-3 3M17 17l3 3",
   rest: "M12 3a2.5 2.5 0 100 5 2.5 2.5 0 000-5M8 18l1-7c1-2 5-2 6 0l1 7M4 19c3-3 13-3 16 0-3 2-13 2-16 0z",
+  team: "M8 4a3 3 0 100 6 3 3 0 000-6M17 6a2.4 2.4 0 100 4.8A2.4 2.4 0 0017 6M2 19c0-8 12-8 12 0zM16 19h6c0-6-4-7-7-5",
+  shop: "M4 9h16v11H4zM3 9l2-5h14l2 5c0 2-3 3-4.500 1C13 12 11 12 9.500 10 8 12 3 11 3 9zM10 20v-6h4v6",
   satchel: "M5 9h14l1 11H4zM8 9V7a4 4 0 018 0v2M4.5 14h15M10.5 13h3v3h-3z",
   // Hai mũi tên ngược chiều: đổi kỹ năng trong ô
   trade: "M4 9h13M13 4.5l4.5 4.5L13 13.5M20 16H7M11 11.5L6.5 16l4.5 4.5",
@@ -99,6 +102,7 @@ Object.assign(shapes, {
   ao: "M9 3h6l4 6-2 2v10H7V11L5 9zM12 3v18M7 15l-2 6M17 15l2 6",
   hai: "M8 4h5v8c3 0 6 2 7 5v2H6v-7zM6 16h6",
   vong: "M6 4c3-2 9-2 12 0l-2 16c-2 1-6 1-8 0zM6 4c3 2 9 2 12 0M12 8l2 3-2 4-2-4z",
+  sheltom: "M12 3l5 6-5 12L7 9zM7 9h10M12 3v18M4 6l2 1M20 6l-2 1",
   stone: "M12 2l7 6-3 13H8L5 8zM5 8h14M12 2L9 8l3 13 3-13z",
 });
 const empty = {
@@ -109,6 +113,8 @@ const empty = {
   shield: ["khien", "orb"],
   bracer: "vong",
   ring: "nhan",
+  ring2: "nhan",
+  sheltom: "sheltom",
   amulet: "bua",
 };
 export function icon(name, color) {
@@ -142,6 +148,52 @@ function portrait(art) {
   el.style.backgroundPosition = `${((art % 10) / 9) * 100}% ${(Math.floor(art / 10) / 7) * 100}%`;
   return el;
 }
+// 335 món có mẫu 3D riêng: tranh chụp từ chính mẫu đó bằng blender/mon.cjs, mười cột, ba mươi tư hàng
+function figure(mon) {
+  const el = document.createElement("span"),
+    i = mon - 1;
+  el.className = "plate mon";
+  el.style.backgroundPosition = `${((i % 10) / 9) * 100}% ${(Math.floor(i / 10) / 33) * 100}%`;
+  return el;
+}
+// 290 món mặc trên người và đá theo bảng gốc, ghép bằng blender/do_goc.py: mười cột, hai mươi chín hàng
+const brief = { hp: "HP", mp: "MP", sp: "STM" };
+// Bình thuốc: nút bần, thân thủy tinh, nước màu và vệt sáng
+function bottle(color) {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  for (const [d, fill, stroke] of [
+    ["M10 2h4v3h-4z", "#a9743c", "#5c3c1a"],
+    [
+      "M10 5h4v3c3 1 5 4 5 7a7 7 0 01-14 0c0-3 2-6 5-7z",
+      "#dfeaf033",
+      "#cfdde4",
+    ],
+    ["M6 13h12c1 5-2 8-6 8s-7-3-6-8z", color, "none"],
+    ["M8 14c0 3 1 4 2 5", "none", "#ffffffb0"],
+  ]) {
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("d", d);
+    path.style.fill = fill;
+    path.style.stroke = stroke;
+    path.style.strokeWidth = 1;
+    svg.append(path);
+  }
+  return svg;
+}
+const HEADS = 290;
+function clad(i, tint) {
+  const el = document.createElement("span");
+  // Từ ô HEADS là giáp đầu, nằm ở tranh riêng; khớp FIRST trong mu.js
+  const head = i >= HEADS,
+    n = head ? i - HEADS : i;
+  el.className = "plate " + (head ? "head" : "worn");
+  el.style.backgroundPosition = `${((n % 10) / 9) * 100}% ${(Math.floor(n / 10) / (head ? 7 : 28)) * 100}%`;
+  // Đồ riêng của boss thế giới dùng chung tranh, xoay sang màu khác
+  if (tint) el.style.filter = `hue-rotate(${tint}deg) saturate(1.4)`;
+  return el;
+}
 function picture(kind, tier, color) {
   if (!(kind in plates) || tier > 9) return icon(kind, color);
   const el = document.createElement("span");
@@ -167,6 +219,19 @@ const make = (tag, className, text) => {
   if (text !== undefined) el.textContent = text;
   return el;
 };
+// Nhãn của chiêu trong bảng kỹ năng và lúc dùng: phép gọi thú, phép tăng cường
+export const labelOf = (a) =>
+  a.pet || a.charm ? "Summon" : a.kind === "buff" ? "Buff" : "";
+// Một dòng chữ vàng: tên chỉ số và số điểm được cộng hoặc bị trừ
+export const worded = (k, v) =>
+  words[k] +
+  (v < 0 ? " −" : " +") +
+  Math.abs(v).toLocaleString("vi-VN") +
+  (k === "far"
+    ? " m"
+    : ["pa", "ma", "def", "mdef", "hp", "mp", "sp", "mpr", "raw"].includes(k)
+      ? " điểm"
+      : "%");
 const words = {
   pa: "Sát thương vật lý",
   ma: "Sát thương phép",
@@ -196,6 +261,9 @@ const words = {
   mirror: "Dội sát thương về xác sống",
   thorn: "Dội sát thương về quái đánh mình",
   swift: "Tốc độ chạy",
+  run: "Tốc độ chạy",
+  force: "Lực chiến",
+  far: "Tầm đánh",
   chill: "Cơ hội làm chậm quái",
 };
 const passiveIcon = {
@@ -229,6 +297,8 @@ export const tints = [
   "#ffb36a",
 ];
 const ranks = ["I", "II", "III", "IV", "V"];
+const fine = ["hpr", "mpr", "absorb"];
+const rated = (k) => percents.includes(k) || fine.includes(k);
 const percents = ["crit", "dodge", "block"];
 // Lớp sao lấp lánh phủ lên một ô kỹ năng, chuyển động ở .glint trong index.html
 export function glint() {
@@ -237,7 +307,12 @@ export function glint() {
   for (let i = 0; i < 6; i++) el.append(document.createElement("u"));
   return el;
 }
-export function createPack(send, rules, onLearn = () => {}) {
+export function createPack(
+  send,
+  rules,
+  onLearn = () => {},
+  onTravel = () => {},
+) {
   let sheet = null,
     me = null,
     chosen = null,
@@ -257,17 +332,48 @@ export function createPack(send, rules, onLearn = () => {}) {
     const kind = family(key);
     return me?.role === 3 && kind + 3 in plates ? kind + 3 : kind;
   };
+  // Giống swayOf trong items.js: món này hơn hay kém mức giữa, từ -1 tới 1
+  const swayOf = (roll, i) => {
+    const { steps } = rules.sway;
+    return roll
+      ? ((Math.floor((roll - 1) / steps ** Math.min(3, i)) % steps) * 2) /
+          (steps - 1) -
+          1
+      : 0;
+  };
+  // Thấp nhất và cao nhất của từng chỉ số, cùng món, cùng độ quý và cấp cường hóa
+  const spanOf = (item) => {
+    const turn = (roll) =>
+        Object.fromEntries(
+          statsOf([...Array.from({ length: 5 }, (_, i) => item[i] || 0), roll]),
+        ),
+      low = turn(1),
+      high = turn(rules.sway.steps ** 4);
+    return (k) => (low[k] < high[k] ? low[k] + "–" + high[k] : "");
+  };
   // Giống statsOf trong items.js: nhân độ quý rồi cộng các dòng thêm
-  const statsOf = ([key, rare, plus = 0, mix = 0]) => {
+  const statsOf = ([key, rare, plus = 0, mix = 0, , roll = 0]) => {
     const { stats, extras, lv, firm } = rules.catalog[key],
       { power, extra } = rules.rarity[rare],
+      { main, loose } = rules.sway,
       out = {};
-    for (const k in stats)
+    Object.keys(stats).forEach((k, i) => {
+      const z = swayOf(roll, i);
       out[k] =
-        k === "crit" || k === "block"
-          ? Math.round(stats[k] * (firm ? 1 : power))
-          : Math.round(stats[k] * power * (1 + rules.grow[plus])) + plus;
-    for (const [k, v] of extras.slice(0, extra)) out[k] = (out[k] || 0) + v;
+        k === "run"
+          ? stats[k]
+          : fine.includes(k)
+            ? Math.round(
+                stats[k] * (1 + rules.grow[plus]) * (1 + loose * z) * 100,
+              ) / 100
+            : k === "crit" || k === "block"
+              ? Math.round(stats[k] * (firm ? 1 : power) * (1 + loose * z))
+              : Math.round(
+                  stats[k] * power * (1 + rules.grow[plus]) * (1 + main * z),
+                ) + plus;
+    });
+    for (const [k, v] of extras.slice(0, extra))
+      out[k] = (out[k] || 0) + Math.round(v * (1 + loose * swayOf(roll, 3)));
     if (mix) {
       const { stats: list, times } = rules.mixes[mix - 1];
       for (const k of list)
@@ -278,7 +384,8 @@ export function createPack(send, rules, onLearn = () => {}) {
     return Object.entries(out);
   };
   // Giống wields trong items.js: đúng loại vũ khí, đúng dòng giáp
-  const own = ({ slot, role, line }) =>
+  const own = ({ slot, role, line, arms }) =>
+    (!arms || arms.includes(arm())) &&
     (role === undefined || role === arm()) &&
     (line === undefined || line === magic()) &&
     (slot !== "shield" || single());
@@ -291,10 +398,55 @@ export function createPack(send, rules, onLearn = () => {}) {
     arm = () => rules.roles[me.role].arm;
   const fits = (item) => {
     const def = rules.catalog[item[0]];
-    return own(def) && me.lv >= def.lv;
+    return own(def) && me.lv >= def.lv && !lacking(def).length;
   };
+  // Giống needs trong items.js: [thuộc tính, cần, đang có]
+  const demand = ({ ask }, kind = kin()) => {
+    const { own: n = 0, ...out } = ask;
+    if (n)
+      if (kind === 1) {
+        out.dex = Math.round(n * 0.7);
+        out.str = Math.round(n * 0.3);
+      } else out[kind ? "int" : "str"] = n;
+    return Object.entries(out).map(([k, v]) => [k, v, sheet.attrs[k]]);
+  };
+  const lacking = (def) => demand(def).filter(([, need, have]) => have < need);
+  // Các dòng Spec. của món cho nghề nó mang, giống specOf trong items.js
+  const specOf = ([key, , , , mark]) => {
+    if (!mark) return [];
+    const { per, ...out } = rules.catalog[key].spec || {};
+    if (per) out.pa = Math.max(1, Math.floor((me.lv / per) * rules.might));
+    return Object.entries(out);
+  };
+  const kindred = (item) => item[4] === me.role + 1;
   const total = (item) =>
-    item ? statsOf(item).reduce((s, [, v]) => s + v, 0) : 0;
+    item
+      ? [...statsOf(item), ...(kindred(item) ? specOf(item) : [])].reduce(
+          (s, [, v]) => s + v,
+          0,
+        )
+      : 0;
+  // Tên các nghề mặc được món này
+  const wearers = ({ slot, role, line, arms }) =>
+    rules.roles.filter(
+      (r) =>
+        (role === undefined || role === r.arm) &&
+        (line === undefined || line === (r.kin === 2 ? 1 : 0)) &&
+        (!arms || arms.includes(r.arm)) &&
+        (slot !== "shield" ||
+          Object.values(rules.catalog).some(
+            (d) => d.role === r.arm && d.hands === 1,
+          )),
+    );
+  // Giống seatOf trong items.js: ô món này sẽ vào
+  const seatOf = (item) => {
+    const { gear } = sheet,
+      { slot } = rules.catalog[item[0]];
+    if (slot !== "ring" || !gear.ring) return slot;
+    return !gear.ring2 || total(gear.ring2) < total(gear.ring)
+      ? "ring2"
+      : "ring";
+  };
   // Giống edge trong items.js
   const edge = (item) => {
     const { gear } = sheet,
@@ -306,7 +458,7 @@ export function createPack(send, rules, onLearn = () => {}) {
         total(item) -
         (total(gear.weapon) + total(gear.shield)) * (held ? 1.5 : 1)
       );
-    return total(item) - total(gear[slot]);
+    return total(item) - total(gear[seatOf(item)]);
   };
   const better = (item) => fits(item) && edge(item) > 0;
   // Mạnh hơn đồ đang mặc và đúng nghề, kể cả khi chưa đủ cấp
@@ -314,21 +466,52 @@ export function createPack(send, rules, onLearn = () => {}) {
   const worth = (item) => rules.catalog[item[0]].tier + 1 + item[1] * 2;
   const refined = (item) => !!(item[2] || item[3]);
   const titled = (item) =>
-    rules.catalog[item[0]].name + (item[2] ? " +" + item[2] : "");
-  let byVault = false,
-    byForge = false,
-    // Lò rèn: việc đang làm, món đang chọn, công thức pha, số đá mua một lần
-    craft = { mode: "age", ref: null, mix: 1, many: 1 };
+    rules.catalog[item[0]].name +
+    (item[2] ? " +" + item[2] : "") +
+    (item[4] ? " · Spec. " + rules.roles[item[4] - 1].name : "");
+  // Lò rèn: việc đang làm, món đang chọn, công thức pha, số đá mua một lần
+  const craft = { mode: "age", ref: null, mix: 1, many: 1, group: 0 };
+  // Nhóm đồ ở lò rèn: [tên, các ô trang bị]
+  const groups = [
+    ["Vũ khí", ["weapon"]],
+    ["Mũ", ["helm"]],
+    ["Áo", ["armor"]],
+    ["Găng", ["gloves"]],
+    ["Giày", ["boots"]],
+    ["Khiên, Orb", ["shield"]],
+    ["Trang sức", ["bracer", "ring", "ring2", "sheltom", "amulet"]],
+  ];
   const picked = { bag: new Set(), vault: new Set() };
   // Túi đồ và kho đứng riêng; ảnh nhân vật mở thuộc tính, kỹ năng và nhiệm vụ
   const alone = {
     pageGear: "Túi đồ",
     pageVault: "Kho chung",
     pageForge: "Lò rèn",
+    pageShop: "Cửa hàng",
   };
+  // Các quầy của cửa hàng, chuyển qua lại không phải tìm người
+  const counters = [
+    ["Cửa hàng", "pageShop"],
+    ["Lò rèn", "pageForge"],
+    ["Kho chung", "pageVault"],
+    ["Dịch chuyển", null],
+  ];
   function show(page) {
     $("bagTitle").textContent = alone[page] || "Nhân vật";
     $("tabs").hidden = page in alone;
+    $("counters").hidden = !counters.some(([, other]) => other === page);
+    $("counters").replaceChildren(
+      ...counters.map(([text, other]) => {
+        const b = make("button", "", text);
+        b.setAttribute("aria-pressed", String(other === page));
+        b.onclick = () => {
+          label("bagNote", "");
+          if (other) show(other);
+          else onTravel();
+        };
+        return b;
+      }),
+    );
     for (const other of $("tabs").children) {
       const on = other.dataset.page === page;
       other.hidden = other.dataset.page in alone;
@@ -346,17 +529,35 @@ export function createPack(send, rules, onLearn = () => {}) {
         rare = rules.rarity[item[1]];
       b.style.setProperty("--rare", rare.color);
       b.classList.add("full");
-      const { art, tier } = rules.catalog[item[0]];
+      const { art, tier, mon, sheet: at, lv, tint } = rules.catalog[item[0]];
       b.append(
-        art === undefined
-          ? picture(face(item[0]), tier, rare.color)
-          : portrait(art),
+        mon
+          ? figure(mon)
+          : at !== undefined
+            ? clad(at, tint)
+            : art === undefined
+              ? picture(face(item[0]), tier, rare.color)
+              : portrait(art),
       );
-      b.setAttribute("aria-label", name + " · " + rare.name);
-      b.append(make("i", "", String(rules.catalog[item[0]].tier + 1)));
+      b.setAttribute(
+        "aria-label",
+        name +
+          " · " +
+          rare.name +
+          " · cần cấp " +
+          lv +
+          (item[4] ? " · Spec. " + rules.roles[item[4] - 1].name : ""),
+      );
+      b.append(make("i", "", "Lv " + lv));
+      if (item[4]) b.append(make("u", kindred(item) ? "sp on" : "sp", "Spec"));
       if (item[2]) b.append(make("em", "plus", "+" + item[2]));
+      const aura = auraOf(item[2]);
+      if (aura) {
+        b.classList.add("aura");
+        b.style.setProperty("--aura", aura.css);
+        b.style.setProperty("--blaze", aura.power);
+      }
       if (item[3]) b.classList.add("mixed");
-      if (item[1] === rules.rarity.length - 1) b.classList.add("shine");
       if (!fits(item)) b.classList.add("locked");
       else if (better(item)) b.classList.add("better");
     }
@@ -390,9 +591,8 @@ export function createPack(send, rules, onLearn = () => {}) {
   // Kho chung: chạm để chọn ở túi hoặc kho rồi chuyển một lượt
   function drawVault() {
     if ($("pageVault").hidden) return;
-    $("vaultNote").textContent = byVault
-      ? "Kho dùng chung cho mọi nhân vật của bạn. Chạm để chọn, rồi gửi hoặc lấy."
-      : "Đến rương Kho chứa đồ ở Thị trấn trung tâm để gửi và lấy đồ.";
+    $("vaultNote").textContent =
+      "Kho dùng chung cho mọi nhân vật của bạn. Chạm để chọn, rồi gửi hoặc lấy.";
     for (const [name, list, size, title, verb, button, field] of [
       ["bag", sheet.bag, rules.bag, "Túi", "Gửi vào kho", "store", "store"],
       [
@@ -410,13 +610,13 @@ export function createPack(send, rules, onLearn = () => {}) {
       $(name + "Room").textContent = title + " " + list.length + " / " + size;
       const b = $(button);
       b.textContent = verb + (chosen.size ? " · " + chosen.size : "");
-      b.disabled = !byVault || !chosen.size;
+      b.disabled = !chosen.size;
       b.onclick = () => {
         send({ [field]: [...chosen] });
         chosen.clear();
       };
       const all = $(button + "All");
-      all.disabled = !byVault || !list.length;
+      all.disabled = !list.length;
       all.onclick = () => {
         if (chosen.size === list.length) chosen.clear();
         else list.forEach((_, i) => chosen.add(i));
@@ -429,7 +629,6 @@ export function createPack(send, rules, onLearn = () => {}) {
             if (!chosen.delete(i)) chosen.add(i);
             render();
           });
-          c.disabled = !byVault;
           c.classList.toggle("picked", chosen.has(i));
           c.setAttribute("aria-pressed", String(chosen.has(i)));
           return c;
@@ -439,6 +638,135 @@ export function createPack(send, rules, onLearn = () => {}) {
       $(name + "Cells").scrollTop = keep;
     }
   }
+  // Ô vật phẩm xếp chồng: bình thuốc hoặc đá
+  function stack(key, { name, color }, art, count, potion) {
+    const b = make("button", "cell stack");
+    b.style.setProperty("--tint", color + "55");
+    b.classList.toggle("none", !count);
+    b.classList.toggle("chosen", chosen?.key === key);
+    b.append(art, make("span", "many", String(count)));
+    if (potion) {
+      b.dataset.potion = potion;
+      b.append(make("b", "tag", brief[potion]));
+    }
+    b.setAttribute("aria-label", name + ", có " + count);
+    b.onclick = () => {
+      if (!marked) chosen = { key };
+      render();
+    };
+    return b;
+  }
+  // Thông tin một ô vật phẩm
+  function supply(box, key) {
+    const potion = rules.potions[key],
+      { name, color, n } = potion || rules.stones[key],
+      title = make("strong", "", name);
+    title.style.color = color;
+    box.append(title);
+    if (!potion) {
+      box.append(
+        make("small", "", "Có " + sheet.stones[n - 1]),
+        make(
+          "p",
+          "",
+          n === rules.sigil
+            ? "Dùng ở lò rèn để đổi Spec. hoặc quay lại chỉ số trang bị."
+            : "Chạm một trang bị rồi bấm Cường hóa để dùng ngay trong túi. Pha trộn thì mở Cửa hàng, quầy Lò rèn.",
+        ),
+      );
+      return;
+    }
+    const b = make("button", "", "Dùng");
+    b.id = "useFlask";
+    b.disabled = !me[potion.field];
+    b.onclick = () => send({ use: key });
+    box.append(
+      make("small", "", "Có " + me[potion.field] + " / " + me.hold + " bình"),
+      make("p", "", "Hồi 35% " + brief[key] + ", ít nhất 40 điểm."),
+      b,
+    );
+  }
+  // Từng chỉ số của món, so với món đang mặc ở ô đó; ranged là ghi cả mức thấp nhất và cao nhất
+  function versus(item, worn, ranged = true) {
+    const def = rules.catalog[item[0]],
+      old = Object.fromEntries(worn ? statsOf(worn) : []);
+    const list = make("ul"),
+      span = spanOf(item);
+    for (const [k, v] of statsOf(item)) {
+      const li = make(
+          "li",
+          "",
+          words[k] + ": " + v.toLocaleString("vi-VN") + (rated(k) ? "%" : ""),
+        ),
+        change = v - (old[k] || 0);
+      if (ranged && span(k)) li.append(make("small", "", " (" + span(k) + ")"));
+      if (worn && change)
+        li.append(
+          make(
+            "em",
+            change > 0 ? "up" : "down",
+            (change > 0 ? " ▲" : " ▼") + +Math.abs(change).toFixed(2),
+          ),
+        );
+      list.append(li);
+    }
+    // Vòng tay quyết định mang được bao nhiêu bình thuốc mỗi loại
+    if (def.slot === "bracer") {
+      const room = rules.pouches[def.tier],
+        li = make("li", "", "Mang " + room + " bình mỗi loại"),
+        change = worn ? room - me.hold : 0;
+      if (change)
+        li.append(
+          make(
+            "em",
+            change > 0 ? "up" : "down",
+            (change > 0 ? " ▲" : " ▼") + Math.abs(change),
+          ),
+        );
+      list.append(li);
+    }
+    return list;
+  }
+  // Cấp và chỉ số phải có, kèm số đang có; món nghề khác thì ghi theo nghề đầu tiên dùng được
+  function terms(def) {
+    const mine = own(def),
+      who = wearers(def),
+      asked = make("p", "asks"),
+      need = make("div", "need");
+    asked.append(
+      make(
+        "span",
+        me.lv < def.lv ? "lack" : "",
+        "Cấp " + def.lv + " (bạn cấp " + me.lv + ")",
+      ),
+      ...(mine ? demand(def) : demand(def, who[0]?.kin)).map(
+        ([k, need, have]) =>
+          make(
+            "span",
+            mine && have < need ? "lack" : "",
+            rules.attributes[k] +
+              " " +
+              need +
+              (mine ? " (bạn có " + have + ")" : ""),
+          ),
+      ),
+    );
+    if (!demand(def, who[0]?.kin).length)
+      asked.append(make("span", "", "Không cần chỉ số"));
+    need.append(
+      make("b", "", "Yêu cầu để trang bị"),
+      asked,
+      make(
+        "small",
+        mine ? "" : "lack",
+        "Dùng cho: " +
+          (who.length === rules.roles.length
+            ? "mọi nhân vật"
+            : who.map((r) => r.name).join(", ")),
+      ),
+    );
+    return need;
+  }
   function detail() {
     const box = $("detail");
     box.replaceChildren();
@@ -447,7 +775,7 @@ export function createPack(send, rules, onLearn = () => {}) {
         ok = make(
           "button",
           "",
-          "Tách " + marked.size + " món (+" + tro + " gold)",
+          "Tách " + marked.size + " món (+" + tro + " gold, đá)",
         ),
         no = make("button", "", "Hủy");
       ok.id = "scrapOk";
@@ -481,6 +809,7 @@ export function createPack(send, rules, onLearn = () => {}) {
       box.append(ok, no);
       return;
     }
+    if (chosen?.key) return supply(box, chosen.key);
     const item =
       chosen && (chosen.slot ? sheet.gear[chosen.slot] : sheet.bag[chosen.i]);
     if (!item) {
@@ -497,6 +826,18 @@ export function createPack(send, rules, onLearn = () => {}) {
       rare = rules.rarity[item[1]],
       title = make("strong", "", titled(item));
     title.style.color = rare.color;
+    if (chosen.aging) {
+      const back = make("button", "", "Quay lại");
+      back.id = "ageBack";
+      back.onclick = () => {
+        chosen.aging = false;
+        render();
+      };
+      box.append(title);
+      temper(box, item, chosen.slot || chosen.i);
+      box.append(back);
+      return;
+    }
     box.append(
       title,
       make(
@@ -512,8 +853,6 @@ export function createPack(send, rules, onLearn = () => {}) {
           rare.tone +
           " · " +
           rare.name +
-          " · Cần cấp " +
-          def.lv +
           (item[3]
             ? " · Pha " +
               rules.mixes[item[3] - 1].name +
@@ -522,42 +861,37 @@ export function createPack(send, rules, onLearn = () => {}) {
             : ""),
       ),
     );
-    const worn = !chosen.slot && sheet.gear[def.slot],
-      old = Object.fromEntries(worn ? statsOf(worn) : []);
-    const list = make("ul");
-    for (const [k, v] of statsOf(item)) {
-      const li = make(
-          "li",
+    const worn = !chosen.slot && sheet.gear[seatOf(item)];
+    box.append(versus(item, worn));
+    // Spec.: chỉ đúng nghề nhận thêm, nghề khác thấy mờ
+    if (item[4]) {
+      const on = kindred(item),
+        name = rules.roles[item[4] - 1].name,
+        part = make("div", on ? "spec" : "spec off"),
+        rows = make("ul");
+      for (const [k, v] of specOf(item))
+        rows.append(
+          make(
+            "li",
+            "",
+            // Ở đây hồi MP là phần trăm, không phải số điểm
+            k === "mpr"
+              ? "Hồi MP +" + v.toLocaleString("vi-VN") + "%"
+              : worded(k, v),
+          ),
+        );
+      part.append(
+        make("b", "", "Spec. " + name),
+        make(
+          "small",
           "",
-          words[k] + " +" + v + (percents.includes(k) ? "%" : ""),
+          on ? " · đang hợp với bạn" : " · chỉ " + name + " nhận",
         ),
-        change = v - (old[k] || 0);
-      if (worn && change)
-        li.append(
-          make(
-            "em",
-            change > 0 ? "up" : "down",
-            (change > 0 ? " ▲" : " ▼") + Math.abs(change),
-          ),
-        );
-      list.append(li);
+        rows,
+      );
+      box.append(part);
     }
-    // Vòng tay quyết định mang được bao nhiêu bình thuốc mỗi loại
-    if (def.slot === "bracer") {
-      const room = rules.pouches[def.tier],
-        li = make("li", "", "Mang " + room + " bình mỗi loại"),
-        change = worn ? room - me.hold : 0;
-      if (change)
-        li.append(
-          make(
-            "em",
-            change > 0 ? "up" : "down",
-            (change > 0 ? " ▲" : " ▼") + Math.abs(change),
-          ),
-        );
-      list.append(li);
-    }
-    box.append(list);
+    box.append(terms(def));
     if (def.specs) {
       const more = make("details", "origin"),
         rows = make("dl");
@@ -580,33 +914,219 @@ export function createPack(send, rules, onLearn = () => {}) {
       box.append(b);
       return b;
     };
+    const plus = item[2] || 0,
+      top = plus >= rules.ages.length,
+      age = make(
+        "button",
+        "",
+        top ? "Đã đạt +" + plus : "Cường hóa +" + (plus + 1),
+      );
+    age.id = "ageOpen";
+    age.disabled = top;
+    age.onclick = () => {
+      chosen.aging = true;
+      render();
+      box.scrollTop = 0;
+    };
+    box.append(age);
     if (chosen.slot) act("Tháo ra", { unequip: chosen.slot });
     else {
       const b = act("Trang bị", { equip: chosen.i });
       if (!fits(item)) {
         b.disabled = true;
-        b.textContent = !own(def) ? "Khác nghề" : "Cần cấp " + def.lv;
+        b.textContent = !own(def)
+          ? "Khác nghề"
+          : me.lv < def.lv
+            ? "Cần cấp " + def.lv
+            : "Thiếu " +
+              lacking(def)
+                .map(
+                  ([k, need, have]) => need - have + " " + rules.attributes[k],
+                )
+                .join(", ");
       }
-      act("Tách +" + worth(item) + " gold", {
+      act("Tách · " + worth(item) + " gold + đá", {
         salvage: [chosen.i],
       });
     }
   }
+  // ---------- Cửa hàng ----------
+  // Quầy hàng: [tên, các ô trang bị]; thuốc và đá bán theo số lượng
+  const stalls = [
+      ...groups.slice(0, -1),
+      ["Vòng tay", ["bracer"]],
+      ["Nhẫn", ["ring"]],
+      ["Bùa", ["amulet"]],
+      ["Sheltom", ["sheltom"]],
+      ["Thuốc", "flask"],
+      ["Đá nâng cấp", "gem"],
+    ],
+    stall = { kind: 0, key: null, many: 10 };
+  function drawShop() {
+    if ($("pageShop").hidden) return;
+    const box = $("shopBox"),
+      [name, what] = stalls[stall.kind],
+      gear = Array.isArray(what);
+    $("shopKinds").replaceChildren(
+      ...stalls.map(([text], i) => {
+        const b = make("button", "", text);
+        b.setAttribute("aria-pressed", String(stall.kind === i));
+        b.onclick = () => {
+          stall.kind = i;
+          stall.key = null;
+          label("bagNote", "");
+          render();
+        };
+        return b;
+      }),
+    );
+    $("shopCells").hidden = !gear;
+    box.replaceChildren();
+    if (!gear) {
+      if (what === "gem") box.append(...stoneRows());
+      else box.append(...flaskRows());
+      return;
+    }
+    // Chỉ bày món nghề mình dùng được, từ cấp thấp lên cao
+    const list = Object.keys(rules.wares)
+      .filter((key) => {
+        const def = rules.catalog[key];
+        return def && what.includes(def.slot) && own(def);
+      })
+      .sort((a, b) => rules.catalog[a].lv - rules.catalog[b].lv);
+    if (!list.length) {
+      $("shopCells").replaceChildren();
+      box.append(
+        make(
+          "p",
+          "",
+          "Nghề của bạn không dùng loại " + name.toLowerCase() + ".",
+        ),
+      );
+      return;
+    }
+    // Chọn sẵn món cao cấp nhất đang mặc được
+    const first = !list.includes(stall.key),
+      top = $("shopCells").scrollTop;
+    if (first) stall.key = list.findLast((key) => fits([key, 0])) || list[0];
+    $("shopCells").replaceChildren(
+      ...list.map((key) => {
+        const c = cell([key, 0], () => {
+          stall.key = key;
+          label("bagNote", "");
+          render();
+        });
+        c.classList.toggle("chosen", key === stall.key);
+        c.dataset.key = key;
+        return c;
+      }),
+    );
+    if (first) {
+      const here = $("shopCells").querySelector(".chosen");
+      $("shopCells").scrollTop =
+        here.offsetTop - $("shopCells").offsetTop - here.offsetHeight;
+    } else $("shopCells").scrollTop = top;
+    const item = [stall.key, 0],
+      def = rules.catalog[stall.key],
+      price = rules.wares[stall.key],
+      worn = sheet.gear[seatOf(item)],
+      full = sheet.bag.length >= rules.bag,
+      poor = me.tro < price,
+      row = make("div", "buys");
+    for (const [text, wear, off] of [
+      ["Mua · " + price + " gold", false, false],
+      ["Mua và mặc", true, !fits(item)],
+    ]) {
+      const b = make("button", wear ? "act" : "", text);
+      b.disabled = off || full || poor;
+      b.onclick = () => send({ shop: [stall.key, 1], wear });
+      row.append(b);
+    }
+    box.append(
+      make("strong", "", def.name),
+      make(
+        "small",
+        "",
+        [
+          rules.slots[def.slot],
+          def.hands && ["", "Một tay", "Hai tay"][def.hands],
+          worn ? "so với " + titled(worn) : "ô này đang trống",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+      // Hàng bán luôn đúng mức giữa
+      versus(item, worn, false),
+      terms(def),
+      row,
+    );
+    if (full || poor)
+      box.append(
+        make(
+          "p",
+          "warn",
+          full ? "Túi đã đầy." : "Còn thiếu " + (price - me.tro) + " gold.",
+        ),
+      );
+  }
+  // Số lượng mua một lần
+  function amounts(now, pick) {
+    const many = make("div", "picks");
+    for (const k of [1, 5, 10]) {
+      const b = make("button", "", "× " + k);
+      b.setAttribute("aria-pressed", String(now === k));
+      b.onclick = () => {
+        pick(k);
+        render();
+      };
+      many.append(b);
+    }
+    return many;
+  }
+  function flaskRows() {
+    return [
+      make("p", "", "Mỗi loại mang được " + me.hold + " bình."),
+      amounts(stall.many, (k) => (stall.many = k)),
+      ...Object.entries(rules.potions).map(([key, potion]) => {
+        const n = Math.min(stall.many, Math.max(0, me.hold - me[potion.field])),
+          row = make("div", "ware"),
+          b = make(
+            "button",
+            "",
+            n ? "× " + n + " · " + n * rules.wares[key] + " gold" : "Đã đầy",
+          );
+        b.disabled = !n || me.tro < n * rules.wares[key];
+        b.setAttribute("aria-label", "Mua " + n + " " + potion.name);
+        b.onclick = () => send({ shop: [key, n] });
+        row.append(
+          bottle(potion.color),
+          make("b", "", potion.name),
+          make("small", "", "Có " + me[potion.field]),
+          b,
+        );
+        return row;
+      }),
+    ];
+  }
   // ---------- Lò rèn ----------
   const gem = (n) => rules.stones["da" + n];
-  function chip(n, text, lack) {
-    const b = make("span", "gem" + (lack ? " lack" : ""));
-    b.append(picture("stone", n - 1, gem(n).color), make("span", "", text));
-    return b;
-  }
+  // Đá Đổi Spec. không có trong bảng gốc nên dùng nét vẽ
+  const gemFace = (n) =>
+    rules.gems[n - 1] === undefined
+      ? icon("stone", gem(n).color)
+      : clad(rules.gems[n - 1]);
   // Đá và gold một việc cần, đỏ là thiếu
   function bill({ cost, gold }) {
     const row = make("div", "bill");
     for (const n in cost) {
-      const have = sheet.stones[n - 1];
-      row.append(
-        chip(n, gem(n).name + " " + have + "/" + cost[n], have < cost[n]),
+      const have = sheet.stones[n - 1] || 0,
+        slot = make("div", "socket" + (have < cost[n] ? " lack" : ""));
+      slot.append(
+        gemFace(n),
+        make("b", "", have + "/" + cost[n]),
+        make("small", "", gem(n).name),
       );
+      row.append(slot);
     }
     row.append(
       make("span", me.tro < gold ? "gem lack" : "gem", gold + " gold"),
@@ -619,20 +1139,110 @@ export function createPack(send, rules, onLearn = () => {}) {
   // So chỉ số trước và sau nâng cấp
   function compare(before, after) {
     const old = Object.fromEntries(statsOf(before)),
+      span = spanOf(after),
       list = make("ul");
     for (const [k, v] of statsOf(after)) {
       const li = make("li", "", words[k] + " " + (old[k] || 0)),
-        unit = percents.includes(k) ? "%" : "";
+        unit = rated(k) ? "%" : "";
       if (v !== (old[k] || 0)) li.append(make("em", "up", " → " + v + unit));
+      if (craft.mode === "spec" && span(k))
+        li.append(make("small", "", " (" + span(k) + ")"));
       list.append(li);
     }
     return list;
   }
+  // Phần cường hóa một món, dùng chung cho túi đồ và lò rèn. ref là ô đang mặc hoặc vị trí trong túi
+  function temper(box, item, ref) {
+    const plus = item[2] || 0,
+      step = rules.ages[plus];
+    if (!step) {
+      box.append(
+        compare(item, item),
+        make("p", "", "Món này đã đạt cấp cao nhất."),
+      );
+      return;
+    }
+    const go = make("button", "act", "Cường hóa lên +" + (plus + 1));
+    go.disabled = !payable(step);
+    go.onclick = () => send({ age: ref, seen: JSON.stringify(item) });
+    box.append(
+      compare(item, [
+        item[0],
+        item[1],
+        plus + 1,
+        item[3] || 0,
+        item[4],
+        item[5],
+      ]),
+      bill(step),
+      make("p", "sure", "Thành công 100%, không bao giờ hỏng đồ."),
+      go,
+    );
+  }
+  // Túi xê dịch (nhặt, tách, tự thay đồ) thì món đang xem đi theo chỗ mới của nó
+  function follow(old) {
+    if (!old || !Number.isInteger(chosen?.i)) return;
+    // Bỏ qua cấp cường hóa vì chính nó vừa có thể đổi
+    const print = (item) =>
+        item && JSON.stringify(item.map((v, n) => (n === 2 ? 0 : v))),
+      was = print(old.bag[chosen.i]);
+    if (print(sheet.bag[chosen.i]) === was) return;
+    const i = sheet.bag.findIndex((item) => print(item) === was);
+    chosen = i < 0 ? null : { ...chosen, i };
+  }
+  // Bảng mua đá, dùng chung cho lò rèn và cửa hàng
+  function stoneRows() {
+    const low = me.lv < rules.market,
+      out = [];
+    out.push(
+      make(
+        "p",
+        "",
+        low
+          ? "Đạt cấp " + rules.market + " mới được mua đá."
+          : "Tách trang bị ra đá đúng bậc của món. Đá bậc 1 đến 10 mua được bằng gold. Đá bậc 11 trở lên và Đá Đổi Spec. chỉ có khi tách đồ quý hoặc hạ trùm, thủ lĩnh.",
+      ),
+    );
+    out.push(amounts(craft.many, (k) => (craft.many = k)));
+    for (const stone of Object.values(rules.stones)) {
+      const row = make("div", "ware"),
+        b = make(
+          "button",
+          "",
+          stone.price
+            ? stone.price * craft.many + " gold"
+            : "Tách đồ, trùm rơi",
+        );
+      b.disabled = low || !stone.price || me.tro < stone.price * craft.many;
+      b.setAttribute("aria-label", "Mua " + craft.many + " " + stone.name);
+      b.onclick = () => send({ buy: [stone.n, craft.many] });
+      row.append(
+        gemFace(stone.n),
+        make(
+          "b",
+          "",
+          (stone.n === rules.sigil ? "" : stone.n + " · ") + stone.name,
+        ),
+        make("small", "", "Có " + (sheet.stones[stone.n - 1] || 0)),
+        b,
+      );
+      out.push(row);
+    }
+    return out;
+  }
   function drawForge() {
     if ($("pageForge").hidden) return;
+    // Rèn tay nghề: ba bậc cộng thẳng vào sức đánh, trước nằm ở hộp thoại của thợ rèn
+    const cost = rules.forge[me.rank];
+    $("temper").textContent = cost
+      ? "Rèn sức đánh +" + (me.rank + 1) + " · " + cost + " gold"
+      : "Sức đánh đã rèn tối đa +" + me.rank;
+    $("temper").disabled = !cost || me.tro < cost;
+    $("temper").onclick = () => send({ action: "smith" });
     const tabs = [
       ["age", "Cường hóa"],
       ["mix", "Pha trộn"],
+      ["spec", "Đổi Spec."],
       ["buy", "Mua đá"],
     ];
     $("forgeTabs").replaceChildren(
@@ -649,69 +1259,54 @@ export function createPack(send, rules, onLearn = () => {}) {
     );
     const buying = craft.mode === "buy",
       box = $("forgeBox"),
-      item =
-        typeof craft.ref === "string"
-          ? sheet.gear[craft.ref]
-          : sheet.bag[craft.ref];
+      at = (ref) =>
+        typeof ref === "string" ? sheet.gear[ref] : sheet.bag[ref],
+      // Đồ đang mặc đứng trước, rồi tới đồ trong túi
+      refs = [
+        ...Object.keys(rules.slots).filter((slot) => sheet.gear[slot]),
+        ...sheet.bag.keys(),
+      ],
+      among = (i) =>
+        refs.filter((ref) =>
+          groups[i][1].includes(rules.catalog[at(ref)[0]].slot),
+        ),
+      listed = among(craft.group);
+    // Luôn có sẵn một món đang chọn để thấy ngay thuộc tính
+    if (!listed.includes(craft.ref)) craft.ref = listed[0] ?? null;
+    const item = at(craft.ref);
     box.replaceChildren();
-    $("forgeCells").hidden = buying;
+    $("forgeCells").hidden = $("forgeGroups").hidden = buying;
+    $("forgeGroups").replaceChildren(
+      ...groups.map(([text], i) => {
+        const b = make("button", "", text),
+          count = among(i).length;
+        b.append(make("small", "", String(count)));
+        b.disabled = !count;
+        b.setAttribute("aria-pressed", String(craft.group === i));
+        b.onclick = () => {
+          craft.group = i;
+          craft.ref = null;
+          label("bagNote", "");
+          render();
+        };
+        return b;
+      }),
+    );
     const go = (text, off, message) => {
       const b = make("button", "act", text);
-      b.disabled = off || !byForge;
+      b.disabled = off;
       b.onclick = () => send(message);
       box.append(b);
     };
     if (buying) {
-      const low = me.lv < rules.market;
-      box.append(
-        make(
-          "p",
-          "",
-          low
-            ? "Đạt cấp " + rules.market + " mới được mua đá."
-            : "Đá bậc 1 đến 10 mua bằng gold. Đá bậc 11 trở lên chỉ rơi từ trùm và thủ lĩnh.",
-        ),
-      );
-      const many = make("div", "picks");
-      for (const k of [1, 5, 10]) {
-        const b = make("button", "", "× " + k);
-        b.setAttribute("aria-pressed", String(craft.many === k));
-        b.onclick = () => {
-          craft.many = k;
-          render();
-        };
-        many.append(b);
-      }
-      box.append(many);
-      for (const stone of Object.values(rules.stones)) {
-        const row = make("div", "ware"),
-          b = make(
-            "button",
-            "",
-            stone.price ? stone.price * craft.many + " gold" : "Trùm rơi",
-          );
-        b.disabled =
-          !byForge || low || !stone.price || me.tro < stone.price * craft.many;
-        b.setAttribute("aria-label", "Mua " + craft.many + " " + stone.name);
-        b.onclick = () => send({ buy: [stone.n, craft.many] });
-        row.append(
-          picture("stone", stone.n - 1, stone.color),
-          make("b", "", stone.n + " · " + stone.name),
-          make("small", "", "Có " + sheet.stones[stone.n - 1]),
-          b,
-        );
-        box.append(row);
-      }
+      box.append(...stoneRows());
       return;
     }
     const top = $("forgeCells").scrollTop;
     $("forgeCells").replaceChildren(
-      ...[
-        ...Object.keys(rules.slots).filter((slot) => sheet.gear[slot]),
-        ...sheet.bag.keys(),
-      ].map((ref) => {
+      ...listed.map((ref) => {
         const worn = typeof ref === "string",
-          c = cell(worn ? sheet.gear[ref] : sheet.bag[ref], () => {
+          c = cell(at(ref), () => {
             craft.ref = ref;
             label("bagNote", "");
             render();
@@ -727,9 +1322,7 @@ export function createPack(send, rules, onLearn = () => {}) {
         make(
           "p",
           "",
-          craft.mode === "age"
-            ? "Chọn một món để cường hóa từ +1 đến +20."
-            : "Chọn một món để pha trộn. Mỗi món chỉ pha được một lần.",
+          "Chưa có món nào thuộc nhóm " + groups[craft.group][0] + ".",
         ),
       );
       return;
@@ -737,34 +1330,101 @@ export function createPack(send, rules, onLearn = () => {}) {
     const title = make("strong", "", titled(item)),
       plus = item[2] || 0;
     title.style.color = rules.rarity[item[1]].color;
-    box.append(title);
+    // Món đang chọn: biểu tượng, tên, loại, đang mặc hay trong túi
+    const def = rules.catalog[item[0]],
+      head = make("div", "subject"),
+      told = make("div");
+    told.append(
+      title,
+      make(
+        "small",
+        "",
+        [
+          rules.slots[def.slot],
+          rules.rarity[item[1]].tone,
+          "Cấp " + def.lv,
+          typeof craft.ref === "string" ? "Đang mặc" : "Trong túi",
+        ].join(" · "),
+      ),
+      make(
+        "b",
+        "",
+        craft.mode === "age"
+          ? plus < rules.ages.length
+            ? "+" + plus + " → +" + (plus + 1)
+            : "+" + plus + " · cao nhất"
+          : craft.mode === "spec"
+            ? item[4]
+              ? "Đang là Spec. " + rules.roles[item[4] - 1].name
+              : def.spec
+                ? "Chưa có Spec."
+                : "Loại này không có Spec."
+            : item[3]
+              ? "Đã pha trộn"
+              : "Chưa pha trộn",
+      ),
+    );
+    const badge = cell(item);
+    badge.disabled = true;
+    head.append(badge, told);
+    // Bên phải là hình món sau khi lên cấp, có luôn màu hào quang mới
+    if (craft.mode === "age" && plus < rules.ages.length) {
+      const after = cell([item[0], item[1], plus + 1, item[3], item[4]]);
+      after.disabled = true;
+      after.classList.add("after");
+      head.append(after);
+    }
+    box.append(head);
     if (craft.mode === "age") {
-      const step = rules.ages[plus];
-      if (!step) {
-        box.append(make("p", "", "Món này đã đạt cấp cao nhất."));
-        return;
-      }
+      temper(box, item, craft.ref);
+      return;
+    }
+    if (craft.mode === "spec") {
+      const { stat, any, pick } = rules.respec,
+        able = wearers(def).map((r) => rules.roles.indexOf(r)),
+        others = able.filter((role) => role + 1 !== item[4]);
       box.append(
-        compare(item, [item[0], item[1], plus + 1, item[3] || 0]),
-        bill(step),
+        make("h3", "", "Quay lại chỉ số"),
+        compare(item, item),
         make(
           "p",
-          step.drop ? "warn" : "",
-          "Tỉ lệ thành công " +
-            step.chance +
-            "%." +
-            (step.chance === 100
-              ? ""
-              : step.drop
-                ? " Hỏng thì mất đá và tụt " + step.drop + " cấp, không vỡ đồ."
-                : " Hỏng thì mất đá, giữ nguyên cấp."),
+          "",
+          "Trong ngoặc là mức thấp nhất và cao nhất của món này. Quay xong có thể cao hơn hoặc thấp hơn bây giờ; cấp cường hóa giữ nguyên.",
         ),
+        bill(stat),
       );
-      go("Cường hóa lên +" + (plus + 1), !payable(step), { age: craft.ref });
+      go("Quay lại chỉ số", !payable(stat), { respec: [craft.ref, "stat"] });
+      if (!def.spec) return;
+      box.append(make("h3", "", "Đổi Spec. ngẫu nhiên"), bill(any));
+      go("Đổi Spec. ngẫu nhiên", !payable(any) || !others.length, {
+        respec: [craft.ref, "any"],
+      });
+      const to = others.includes(craft.role)
+          ? craft.role
+          : others.includes(me.role)
+            ? me.role
+            : others[0],
+        picks = make("div", "picks");
+      picks.id = "specs";
+      for (const role of others) {
+        const b = make("button", "", rules.roles[role].name);
+        b.setAttribute("aria-pressed", String(role === to));
+        b.onclick = () => {
+          craft.role = role;
+          render();
+        };
+        picks.append(b);
+      }
+      if (!others.length) return;
+      box.append(make("h3", "", "Chọn đúng Spec. muốn đổi"), picks, bill(pick));
+      go("Đổi sang Spec. " + rules.roles[to].name, !payable(pick), {
+        respec: [craft.ref, to],
+      });
       return;
     }
     if (item[3]) {
       box.append(
+        compare(item, item),
         make("p", "", "Món này đã pha trộn. Mỗi món chỉ pha được một lần."),
       );
       return;
@@ -784,7 +1444,7 @@ export function createPack(send, rules, onLearn = () => {}) {
     const recipe = rules.mixes[craft.mix - 1];
     box.append(
       kinds,
-      compare(item, [item[0], item[1], plus, craft.mix]),
+      compare(item, [item[0], item[1], plus, craft.mix, item[4], item[5]]),
       bill(recipe),
     );
     go("Pha " + recipe.name + " " + recipe.grade, !payable(recipe), {
@@ -792,14 +1452,142 @@ export function createPack(send, rules, onLearn = () => {}) {
     });
   }
   const label = (id, text) => ($(id).textContent = text);
+  $("tryOn").onclick = () => {
+    const hide = !$("model").hidden;
+    $("model").hidden = hide;
+    label("tryOn", hide ? "Xem trước nhân vật" : "Ẩn xem trước");
+    $("tryOn").setAttribute("aria-expanded", String(!hide));
+    if (!hide) $("model").scrollIntoView({ block: "nearest" });
+  };
+  // ---------- Kéo thả trang bị ----------
+  // Kéo món trong túi vào ô trên người để mặc, kéo món đang mặc xuống túi để tháo.
+  // Chuột kéo được ngay; ngón tay thì kéo món đã chọn, hoặc giữ một chút rồi kéo.
+  let drag = null;
+  const GRIP = 220,
+    homeOf = (slot) => (slot === "ring2" ? "ring" : slot);
+  // Sáng ô nhận được món này, các ô khác mờ đi
+  function aim(item) {
+    const home = item && rules.catalog[item[0]].slot,
+      twoHands =
+        home === "shield" &&
+        sheet.gear.weapon &&
+        rules.catalog[sheet.gear.weapon[0]].hands === 2;
+    for (const slot in rules.slots) {
+      const { classList } = $("slot-" + slot),
+        mine = !!item && homeOf(slot) === home;
+      classList.toggle("aim", mine);
+      classList.toggle("bad", mine && (!fits(item) || !!twoHands));
+      classList.toggle("off", !!item && !mine);
+    }
+  }
+  // Ô dưới ngón tay: tên ô trên người, "bag" là túi, hoặc trống
+  function under(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    if (drag.slot) return el?.closest("#cells") ? "bag" : null;
+    const slot = el?.closest("#worn .aim")?.id.slice(5);
+    return slot || null;
+  }
+  function lift(e) {
+    clearTimeout(drag.wait);
+    drag.live = true;
+    const ghost = (drag.ghost = drag.el.cloneNode(true)),
+      { offsetWidth: w } = drag.el;
+    ghost.id = "ghost";
+    ghost.disabled = false;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.width = ghost.style.height = Math.max(54, w) + "px";
+    $("bag").append(ghost);
+    if (ghost.showPopover) {
+      ghost.popover = "manual";
+      ghost.showPopover();
+    }
+    drag.el.classList.add("lifted");
+    if (drag.slot) $("cells").classList.add("aim");
+    else {
+      aim(drag.item);
+      // Màn hình dọc: túi nằm dưới, đưa ô cần thả vào tầm nhìn
+      $("worn").querySelector(".aim")?.scrollIntoView({ block: "nearest" });
+    }
+    trail(e);
+  }
+  function trail(e) {
+    drag.ghost.style.left = e.clientX + "px";
+    drag.ghost.style.top = e.clientY + "px";
+    const over = under(e);
+    for (const slot in rules.slots)
+      $("slot-" + slot).classList.toggle("over", slot === over);
+    $("cells").classList.toggle("over", over === "bag");
+  }
+  function drop(e) {
+    const { live, item, slot, i, ghost, wait, el } = drag,
+      to = live && e ? under(e) : null;
+    clearTimeout(wait);
+    drag = null;
+    if (!live) return;
+    ghost.remove();
+    el.classList.remove("lifted");
+    $("cells").classList.remove("aim", "over");
+    for (const k in rules.slots) $("slot-" + k).classList.remove("over");
+    // Cú nhấc tay sau khi kéo không tính là một lần chạm
+    const mute = (event) => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    addEventListener("click", mute, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", mute, true), 50);
+    if (to === "bag") send({ unequip: slot });
+    else if (to) {
+      // Túi có thể đã xê dịch trong lúc kéo
+      const key = JSON.stringify(item),
+        same = (other) => JSON.stringify(other) === key,
+        at = same(sheet.bag[i]) ? i : sheet.bag.findIndex(same);
+      if (at >= 0) send({ equip: at, slot: to });
+      chosen = null;
+    }
+    render();
+  }
+  $("pageGear").addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".cell.full");
+    if (drag || marked || !el || !e.isPrimary || e.button) return;
+    const slot = el.closest("#worn")?.contains(el)
+        ? el.parentElement.id.slice(5)
+        : null,
+      i = +el.dataset.i,
+      item = slot ? sheet.gear[slot] : sheet.bag[i];
+    if (!item) return;
+    drag = { el, slot, i, item, id: e.pointerId, x: e.clientX, y: e.clientY };
+    drag.ready = e.pointerType === "mouse" || el.classList.contains("chosen");
+    if (!drag.ready) drag.wait = setTimeout(() => lift(e), GRIP);
+  });
+  addEventListener("pointermove", (e) => {
+    if (e.pointerId !== drag?.id) return;
+    if (drag.live) return trail(e);
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    if (drag.ready) lift(e);
+    else drop();
+  });
+  addEventListener("pointerup", (e) => e.pointerId === drag?.id && drop(e));
+  addEventListener("pointercancel", (e) => e.pointerId === drag?.id && drop());
+  $("bag").addEventListener("close", () => drag && drop());
+  // Đang kéo thì trang không cuộn theo ngón tay
+  $("pageGear").addEventListener(
+    "touchmove",
+    (e) => drag?.live && e.cancelable && e.preventDefault(),
+    { passive: false },
+  );
+  $("pageGear").addEventListener("contextmenu", (e) => {
+    if (e.target.closest(".cell")) e.preventDefault();
+  });
   function render() {
-    if (!sheet || !me || !$("bag").open) return;
+    // Dựng lại lúc đang kéo sẽ mất ô dưới ngón tay; thả xong sẽ dựng
+    if (!sheet || !me || !$("bag").open || drag) return;
     for (const slot in rules.slots) {
       const holder = $("slot-" + slot),
         item = sheet.gear[slot],
         b = cell(item, () => {
           marked = null;
           chosen = item ? { slot } : null;
+          label("bagNote", "");
           render();
         });
       if (!item) {
@@ -825,47 +1613,35 @@ export function createPack(send, rules, onLearn = () => {}) {
     }
     drawVault();
     drawForge();
-    // Đá đang có, bậc cao đứng trước
-    $("stones").replaceChildren(
+    drawShop();
+    // Bình thuốc và đá là vật phẩm nằm đầu túi, mỗi loại một ô kèm số lượng
+    const supplies = [
+      ...Object.entries(rules.potions).map(([k, potion]) =>
+        stack(k, potion, bottle(potion.color), me[potion.field], k),
+      ),
       ...sheet.stones
-        .flatMap((k, i) =>
-          k ? [chip(i + 1, gem(i + 1).name + " × " + k)] : [],
-        )
-        .reverse(),
-    );
-    // Thuốc nằm hàng đầu túi, chạm để dùng
-    $("flasks").replaceChildren(
-      ...Object.entries(rules.potions).map(([k, potion]) => {
-        const count = me[potion.field],
-          b = make("button", "flask");
-        b.disabled = !count;
-        b.setAttribute(
-          "aria-label",
-          "Dùng " + potion.name + ", còn " + count + " trên " + me.hold,
-        );
-        b.append(
-          icon("hp", potion.color),
-          make("b", "", { hp: "HP", mp: "MP", sp: "STM" }[k]),
-          make("span", "", count + "/" + me.hold),
-        );
-        b.onclick = () => send({ use: k });
-        return b;
-      }),
-    );
+        .map((k, i) => [k, i + 1])
+        .filter(([k]) => k)
+        .reverse()
+        .map(([k, n]) => stack("da" + n, gem(n), gemFace(n), k)),
+    ];
     const top = $("cells").scrollTop;
     $("cells").replaceChildren(
+      ...supplies,
       ...Array.from({ length: rules.bag }, (_, i) => {
         const item = sheet.bag[i],
           b = cell(item, () => {
             if (marked) {
               if (!marked.delete(i)) marked.add(i);
             } else chosen = item ? { i } : null;
+            label("bagNote", "");
             render();
           });
         if (marked && item) {
           b.classList.toggle("marked", marked.has(i));
           b.setAttribute("aria-pressed", String(marked.has(i)));
         }
+        b.dataset.i = i;
         if (chosen?.i === i && item) b.classList.add("chosen");
         if (!item) {
           b.disabled = true;
@@ -875,6 +1651,7 @@ export function createPack(send, rules, onLearn = () => {}) {
       }),
     );
     $("cells").scrollTop = top;
+    aim(marked ? null : sheet.bag[chosen?.i]);
     $("room").textContent = "Túi " + sheet.bag.length + " / " + rules.bag;
     const ups = new Set(
       sheet.bag.filter(better).map((item) => rules.catalog[item[0]].slot),
@@ -882,6 +1659,15 @@ export function createPack(send, rules, onLearn = () => {}) {
     $("best").disabled = !ups;
     $("best").textContent = "Trang bị nhanh" + (ups ? " · " + ups : "");
     $("scrap").disabled = !sheet.bag.length || !!marked;
+    $("clear").disabled = !sheet.bag.length;
+    // Tách những màu đã chọn trong cài đặt tự đánh, chưa chọn thì chỉ đồ trắng
+    const mask = sheet.tactics.scrap || 1;
+    $("clear").title =
+      "Tách đồ " +
+      rules.rarity
+        .filter((_, i) => (mask >> i) & 1)
+        .map((r) => r.tone.toLowerCase())
+        .join(", ");
     detail();
     drawArts();
     // Thuộc tính: chỉnh nháp trước, bấm Áp dụng mới gửi lên máy chủ
@@ -929,10 +1715,15 @@ export function createPack(send, rules, onLearn = () => {}) {
       }),
     );
     const span = (v) => Math.round(v * 0.9) + " – " + Math.round(v * 1.1),
-      now = { ...sheet.stats, ...me },
-      then = glimpse?.next || now;
+      now = { ...me, ...sheet.stats },
+      then = glimpse?.next || now,
+      surge = sheet.surge || {},
+      // Dòng chỉ có khi đang có phép hoặc bị động
+      rare = (...row) => (now[row[1]] ? [row] : []),
+      plus = (unit) => (v) => "+" + v.toLocaleString("vi-VN") + unit;
     $("numbersheet").replaceChildren(
       ...[
+        ["Lực chiến", "force", (v) => v.toLocaleString("vi-VN"), true],
         ["Sát thương vật lý", "pa", span, kin() < 2],
         ["Sát thương phép", "ma", span, kin() === 2],
         ["Phòng thủ", "def", String],
@@ -944,9 +1735,28 @@ export function createPack(send, rules, onLearn = () => {}) {
         ["MP", "maxmp", String],
         ["Hồi MP mỗi giây", "mpr", (v) => String(+v.toFixed(1))],
         ["STM", "maxsp", String],
+        ["Tốc độ chạy", "run", (v) => "+" + v],
+        ...rare("Tầm đánh", "far", plus(" m")),
+        ...rare("Tốc độ ra đòn", "speed", plus("%")),
+        ...rare("Sát thương mỗi đòn", "raw", plus("")),
+        ...rare("Xuyên phòng thủ", "pierce", plus("%")),
+        ...rare("Giảm sát thương nhận", "absorb", (v) => v + "%"),
       ].flatMap(([name, k, say, main]) => {
         const dd = make("dd", main ? "main" : "", say(now[k])),
-          more = +(then[k] - now[k]).toFixed(1);
+          more = +(then[k] - now[k]).toFixed(1),
+          lent = surge[k];
+        // Phần do phép đang có hiệu lực, hết phép là mất
+        if (lent)
+          dd.append(
+            make(
+              "small",
+              lent > 0 ? "lent" : "lent less",
+              " (" +
+                (lent > 0 ? "+" : "−") +
+                Math.abs(lent).toLocaleString("vi-VN") +
+                ")",
+            ),
+          );
         if (more)
           dd.append(
             make(
@@ -963,10 +1773,14 @@ export function createPack(send, rules, onLearn = () => {}) {
         return [make("dt", main ? "main" : "", name), dd];
       }),
     );
+    $("lentNote").hidden = !Object.keys(surge).length;
+    $("advise").disabled = !sheet.points;
     $("foresee").textContent = drafted()
-      ? "Xem trước: số xanh là chỉ số sau khi bấm Áp dụng."
+      ? reason + "Xem trước: số xanh là chỉ số sau khi bấm Áp dụng."
       : "Cộng thử điểm để xem trước chỉ số sẽ tăng.";
   }
+  // Lời giải thích của gợi ý cộng điểm
+  let reason = "";
   const ask = () => {
     if (drafted()) send({ preview: draft });
   };
@@ -980,10 +1794,32 @@ export function createPack(send, rules, onLearn = () => {}) {
   // Chiêu đánh trúng nhiều quái cùng lúc
   const wide = (a) =>
     ["around", "area", "line", "chain", "dash"].includes(a.kind);
-  function tagSkill(button, a, passive = false) {
-    if (passive) button.append(make("em", "tag", "Bị Động"));
-    else if (a.kind === "buff") button.append(make("em", "tag buff", "Buff"));
-    else if (wide(a)) button.append(make("em", "tag aoe", "AOE"));
+  const kindOf = (a) =>
+    labelOf(a) || (a.kind === "heal" ? "Hồi" : wide(a) ? "AOE" : "Đơn");
+  const kindTag = (a) =>
+    make("em", "kindTag " + kindOf(a).toLowerCase(), kindOf(a));
+  // Bảng nhỏ khi trỏ chuột hoặc giữ ngón tay vào một chiêu
+  function tip(n) {
+    const a = nth(n);
+    if (!a || !sheet) return;
+    const rank = sheet.arts[n] || 0,
+      list = make("dl"),
+      box = document.createDocumentFragment();
+    for (const [name, value, unit] of facts(a, Math.max(1, rank)))
+      list.append(make("dt", "", name), make("dd", "", value + unit));
+    const head = make("b", "", a.name + " ");
+    head.append(kindTag(a));
+    box.append(
+      head,
+      make(
+        "small",
+        "",
+        rank ? "Bậc " + rank + " / " + rules.ranks : "Chưa học · số của bậc 1",
+      ),
+      make("p", "", a.note),
+      list,
+    );
+    return box;
   }
   // Từng dòng số liệu của một bậc: [tên, giá trị, đơn vị]
   function facts(a, rank) {
@@ -998,6 +1834,28 @@ export function createPack(send, rules, onLearn = () => {}) {
         ),
         a.hits ? "% mỗi lần" : "%",
       ]);
+    // Chiêu bậc 10 cùng dạng bổ trợ chiêu cấp cao hơn, giống aides() trong skills.js
+    if (a.power) {
+      const list = rules.skills[me.role].active,
+        form = (o) => (o.power ? (o.kind === "volley" ? 1 : 2) : 0),
+        kin = list.filter((o) => form(o) === form(a)),
+        help = kin.filter(
+          (o) => o.lv < a.lv && sheet.arts[list.indexOf(o)] >= rules.ranks,
+        ).length;
+      if (help)
+        out.push([
+          "Chiêu bậc 10 bổ trợ, sát thương",
+          "+" + help * rules.aid,
+          "%",
+        ]);
+      const later = kin.filter((o) => o.lv > a.lv).length;
+      if (rank >= rules.ranks && later)
+        out.push([
+          "Bổ trợ " + later + " chiêu cấp cao hơn, mỗi chiêu",
+          "+" + rules.aid,
+          "%",
+        ]);
+    }
     if (a.hits)
       out.push([
         "Số lần sát thương",
@@ -1024,7 +1882,34 @@ export function createPack(send, rules, onLearn = () => {}) {
           "% mỗi đòn",
         ],
         ["Linh thú đánh", +(a.pet.every / 20).toFixed(1), " giây một lần"],
+        ...(a.pet.size
+          ? []
+          : [
+              [
+                "Vóc linh thú",
+                +(
+                  1 +
+                  ((rules.pet.size[1] / rules.pet.size[0] - 1) * (rank - 1)) / 9
+                ).toFixed(1),
+                " lần bậc 1",
+              ],
+            ]),
+        ...(a.pet.walk
+          ? [
+              [
+                "HP linh thú",
+                Math.round(at(rules.pet.hp, rank) * 100),
+                "% HP của bạn",
+              ],
+            ]
+          : []),
       );
+    if (a.above !== undefined)
+      out.push([
+        "Thay và gộp sức của",
+        rules.skills[me.role].active[a.above].name,
+        "",
+      ]);
     for (const k in a.gives || {})
       out.push([
         words[k],
@@ -1032,9 +1917,11 @@ export function createPack(send, rules, onLearn = () => {}) {
           at(a.gives[k], rank),
         ["crit", "dodge", "block"].includes(k)
           ? " điểm %"
-          : ["raw", "life"].includes(k)
-            ? ""
-            : "%",
+          : k === "far"
+            ? " m"
+            : ["raw", "life"].includes(k)
+              ? ""
+              : "%",
       ]);
     if (a.flat)
       out.push([
@@ -1069,12 +1956,8 @@ export function createPack(send, rules, onLearn = () => {}) {
       out.push(["Choáng", +(at(a.stun, rank) / 20).toFixed(1), " giây"]);
     if (a.sunder) out.push(["Xuyên phòng thủ", at(a.sunder, rank), "%"]);
     if (a.scorn)
-      out.push([
-        a.bane.length > 2 ? "Với quỷ và xác sống" : "Với xác sống",
-        "+" + at(a.scorn, rank),
-        "%",
-      ]);
-    if (a.charm) out.push(["Tỉ lệ dụ được", at(a.charm, rank), "%"]);
+      out.push(["Với hệ " + a.versus.join(", "), "+" + at(a.scorn, rank), "%"]);
+    if (a.charm) out.push(["Tỉ lệ thu phục", at(a.charm, rank), "%"]);
     if (a.toll) out.push(["Mất máu", at(a.toll, rank), "% HP"]);
     if (a.venom)
       out.push([
@@ -1125,7 +2008,12 @@ export function createPack(send, rules, onLearn = () => {}) {
     a.lv +
     rank *
       Math.min(rules.rankStep, Math.floor((100 - a.lv) / (rules.ranks - 1)));
-  const nameOf = (i) => (i ? "Ô " + i : "Nút lớn");
+  const nameOf = (i) => ["Đơn", "AOE"][i] || "Ô " + (i - 1);
+  // Giống fits trong skills.js: ô trái chiêu đơn, ô phải chiêu diện rộng, phép bổ trợ có hàng riêng
+  const slots = (n, i) => {
+    const a = rules.skills[me.role].active[n];
+    return a.kind !== "buff" && (i > 1 || (!!a.power && wide(a) === !!i));
+  };
   // Sáu ô chiêu trên màn hình: chạm một ô để xem chiêu đang gắn và đổi chiêu khác
   function drawQuick(active, face) {
     const row = make("div", "niches");
@@ -1142,7 +2030,15 @@ export function createPack(send, rules, onLearn = () => {}) {
       };
       row.append(b);
     });
-    const parts = [make("h3", "", "Ô kỹ năng trên màn hình"), row];
+    const parts = [
+      make("h3", "", "Ô kỹ năng trên màn hình"),
+      row,
+      make(
+        "p",
+        "",
+        "Hai ô đầu là chiêu chính: Đơn cho boss hoặc một mục tiêu, AOE khi đông quái. Phép Buff và Summon có hàng riêng phía trên, chạm để bật.",
+      ),
+    ];
     if (niche !== null) {
       const n = sheet.bar[niche],
         box = make("div"),
@@ -1176,7 +2072,7 @@ export function createPack(send, rules, onLearn = () => {}) {
       if (swapping) {
         const list = make("div", "arts choices");
         active.forEach((a, i) => {
-          if (!sheet.arts[i] || i === n) return;
+          if (!sheet.arts[i] || i === n || !slots(i, niche)) return;
           const b = make("button", "art"),
             at = sheet.bar.indexOf(i);
           b.append(
@@ -1190,7 +2086,6 @@ export function createPack(send, rules, onLearn = () => {}) {
                 : "Đang ở " + nameOf(at).toLowerCase(),
             ),
           );
-          tagSkill(b, a);
           b.onclick = () => {
             send({ bar: [niche, i] });
             swapping = false;
@@ -1201,7 +2096,13 @@ export function createPack(send, rules, onLearn = () => {}) {
         box.append(
           list.children.length
             ? list
-            : make("p", "", "Chưa học kỹ năng chủ động nào khác."),
+            : make(
+                "p",
+                "",
+                "Chưa học kỹ năng " +
+                  (["đánh đơn", "diện rộng"][niche] || "đánh") +
+                  " nào khác.",
+              ),
         );
       }
       parts.push(box);
@@ -1231,6 +2132,7 @@ export function createPack(send, rules, onLearn = () => {}) {
         locked = shut(a),
         ready =
           !locked && sheet.spare > 0 && rank < rules.ranks && me.lv >= need;
+      b.dataset.art = i;
       b.classList.toggle("off", !rank || locked);
       b.classList.toggle("locked", locked);
       b.classList.toggle("ready", ready);
@@ -1247,7 +2149,10 @@ export function createPack(send, rules, onLearn = () => {}) {
         make("b", "", a.name),
         make("small", "", rank ? "Bậc " + rank : "Cấp " + a.lv),
       );
-      tagSkill(b, a, i >= active.length);
+      if (i >= active.length) b.append(make("em", "tag", "Bị động"));
+      else if (labelOf(a))
+        b.append(make("em", "tag " + labelOf(a).toLowerCase(), labelOf(a)));
+      else if (wide(a)) b.append(make("em", "tag aoe", "AOE"));
       b.setAttribute("aria-expanded", String(art === i));
       // Chạm lại chiêu đang mở thì thu gọn
       b.onclick = () => {
@@ -1324,9 +2229,10 @@ export function createPack(send, rules, onLearn = () => {}) {
       });
       // Nghề nhiều chiêu hơn số ô thì chọn ô cho chiêu
       const place = [];
-      if (active.length > sheet.bar.length && art < active.length && rank) {
+      if (art < active.length && active[art].kind !== "buff" && rank) {
         const row = make("div", "picks slots");
         sheet.bar.forEach((n, i) => {
+          if (!slots(art, i)) return;
           const b = make("button", "niche");
           b.append(face(n), make("small", "", nameOf(i)));
           b.setAttribute("aria-pressed", String(n === art));
@@ -1346,13 +2252,11 @@ export function createPack(send, rules, onLearn = () => {}) {
           "strong",
           "",
           a.name +
-            (art >= active.length
-              ? " · Bị Động"
-              : a.kind === "buff"
-                ? " · Buff"
-                : wide(a)
-                  ? " · AOE"
-                  : "") +
+            (labelOf(a)
+              ? " · " + labelOf(a)
+              : art < active.length && wide(a)
+                ? " · AOE"
+                : "") +
             " · " +
             (rank ? "bậc " + rank + " / " + rules.ranks : "chưa học"),
         ),
@@ -1407,6 +2311,10 @@ export function createPack(send, rules, onLearn = () => {}) {
     chosen = marked = null;
     send({ best: true });
   };
+  $("clear").onclick = () => {
+    chosen = marked = null;
+    send({ clear: true });
+  };
   $("scrap").onclick = () => {
     chosen = null;
     marked = new Set();
@@ -1415,9 +2323,40 @@ export function createPack(send, rules, onLearn = () => {}) {
   $("apply").onclick = () => {
     send({ stats: draft });
     draft = {};
+    reason = "";
   };
+  $("advise").onclick = () => send({ advise: true });
+  // Chạm lần đầu để hỏi lại, lần hai trong bốn giây mới tẩy
+  for (const [name, what] of [
+    ["washStats", "stats"],
+    ["washArts", "arts"],
+  ]) {
+    const b = $(name),
+      text = b.textContent;
+    let wait = 0;
+    const calm = () => {
+      clearTimeout(wait);
+      wait = 0;
+      b.textContent = text;
+      b.classList.remove("sure");
+    };
+    b.onclick = () => {
+      if (!wait) {
+        b.textContent = "Chạm lần nữa để tẩy";
+        b.classList.add("sure");
+        wait = setTimeout(calm, 4000);
+        return;
+      }
+      calm();
+      draft = {};
+      reason = "";
+      send({ wash: what });
+    };
+    $("bag").addEventListener("close", calm);
+  }
   $("reset").onclick = () => {
     draft = {};
+    reason = "";
     glimpse = null;
     render();
   };
@@ -1439,8 +2378,17 @@ export function createPack(send, rules, onLearn = () => {}) {
       save = () => send({ tactics: now });
     const pick = (title, options, chosen, act) => {
       const row = make("div", "picks");
-      for (const [text, value] of options) {
-        const b = make("button", "", text);
+      for (const [text, value, face, tag] of options) {
+        const b = make("button", "", face ? undefined : text);
+        // Có hình thì hình đứng trên, tên nhỏ ở dưới
+        if (face) {
+          row.classList.add("faces");
+          b.append(face, make("small", "", text));
+          if (tag) {
+            b.append(tag);
+            b.dataset.art = value;
+          }
+        }
         const mark = () =>
           b.setAttribute("aria-pressed", String(chosen(value)));
         b.onclick = () => {
@@ -1472,6 +2420,63 @@ export function createPack(send, rules, onLearn = () => {}) {
       row.append(make("b", k, name), input, say);
       return row;
     };
+    // Săn boss: bật loại nào thì mới hiện tên các boss loại đó để chọn
+    const bosses = rules.bosses(),
+      sort = (k) => bosses.filter((o) => o.epic === (k === "world")),
+      names = make("div", "bosses");
+    const listBosses = () =>
+      names.replaceChildren(
+        ...["boss", "world"]
+          .filter((k) => now[k])
+          .flatMap((k) =>
+            pick(
+              k === "boss" ? "Boss khu vực muốn săn" : "Boss thế giới muốn săn",
+              sort(k).map((o) => [
+                o.name + " · cấp " + o.lv + " · " + o.place,
+                o.code,
+              ]),
+              (c) => !now.prey || now.prey.includes(c),
+              (c) => {
+                now.prey ||= bosses.map((o) => o.code);
+                now.prey = now.prey.includes(c)
+                  ? now.prey.filter((o) => o !== c)
+                  : [...now.prey, c];
+              },
+            ),
+          ),
+      );
+    const hunt = [
+      ...pick(
+        "Săn boss",
+        [
+          ["Boss khu vực", "boss"],
+          ["Boss thế giới", "world"],
+          ["Không săn", ""],
+        ],
+        (k) => (k ? now[k] : !now.boss && !now.world),
+        (k) => {
+          if (!k) now.boss = now.world = false;
+          else if ((now[k] = !now[k])) {
+            // Lần đầu bật thì chọn sẵn những con vừa sức, kẻo cấp thấp bị đưa tới boss cấp trăm
+            now.prey ||= [];
+            if (!sort(k).some((o) => now.prey.includes(o.code)))
+              now.prey = now.prey.concat(
+                sort(k)
+                  .filter((o) => o.lv <= me.lv + 5)
+                  .map((o) => o.code),
+              );
+          }
+          listBosses();
+        },
+      ),
+      make(
+        "p",
+        "",
+        "Bật Tự đánh thì nhân vật tự dịch chuyển tới boss đang xuất hiện, hạ xong thì sang con kế tiếp. Lúc chưa có boss nào thì đánh quái quanh đó. Đi theo đội trưởng thì đánh theo đội trưởng.",
+      ),
+      names,
+    ];
+    listBosses();
     const { active } = rules.skills[me.role];
     const bit = (n) => (now.arts >> n) & 1;
     return [
@@ -1481,22 +2486,16 @@ export function createPack(send, rules, onLearn = () => {}) {
         (v) => now.range === v,
         (v) => (now.range = v),
       ),
-      ...pick(
-        "Trùm",
-        [
-          ["Đánh cả trùm", true],
-          ["Bỏ qua trùm", false],
-        ],
-        (v) => now.boss === v,
-        (v) => (now.boss = v),
-      ),
+      ...hunt,
       ...pick(
         "Kỹ năng được dùng",
         [
-          ["Chỉ đánh thường", -1],
+          ["Chỉ đánh thường", -1, icon("auto", tints[me.role])],
           ...active.map((a, n) => [
             a.name + (sheet.arts[n] ? "" : " · chưa học"),
             n,
+            emblem(me.role, n, tints[me.role]),
+            kindTag(a),
           ]),
         ],
         (n) => (n < 0 ? !now.arts : !!bit(n)),
@@ -1526,7 +2525,7 @@ export function createPack(send, rules, onLearn = () => {}) {
       make(
         "p",
         "",
-        "Tách thành gold ngay lúc nhặt, kể cả khi không tự đánh. Món tốt hơn đồ đang mặc và đồ đã có trong túi được giữ lại.",
+        "Tách thành gold và đá ngay lúc nhặt, kể cả khi không tự đánh. Bấm Tự đánh, bấm Tách nhanh hoặc khi túi gần đầy thì tách cả đồ trong túi. Món tốt hơn đồ đang mặc và món đã cường hóa được giữ lại.",
       ),
       make("h3", "", "Tự uống thuốc khi"),
       ...[
@@ -1581,16 +2580,29 @@ export function createPack(send, rules, onLearn = () => {}) {
     if (!offer || next.draft.equip !== offer.i) return;
     const { item } = offer,
       def = rules.catalog[item[0]],
-      worn = sheet.gear[def.slot],
+      worn = sheet.gear[seatOf(item)],
       name = make("b", "", def.name),
       list = make("dl"),
       row = make("div"),
       yes = make("button", "", "Thay ngay"),
       no = make("button", "", "Để sau"),
-      now = { ...sheet.stats, hp: me.max, mp: me.maxmp, sp: me.maxsp },
-      then = { ...next.stats, hp: next.max, mp: next.maxmp, sp: next.maxsp };
+      now = {
+        ...sheet.stats,
+        force: me.force,
+        hp: me.max,
+        mp: me.maxmp,
+        sp: me.maxsp,
+      },
+      then = {
+        ...next.stats,
+        force: next.force,
+        hp: next.max,
+        mp: next.maxmp,
+        sp: next.maxsp,
+      };
     name.style.color = rules.rarity[item[1]].color;
     for (const k of [
+      "force",
       "pa",
       "ma",
       "def",
@@ -1600,6 +2612,7 @@ export function createPack(send, rules, onLearn = () => {}) {
       "hp",
       "mp",
       "sp",
+      "run",
     ]) {
       const a = Math.round(now[k]),
         b = Math.round(then[k]),
@@ -1644,17 +2657,13 @@ export function createPack(send, rules, onLearn = () => {}) {
   }
   return {
     tune,
+    brief: tip,
+    habits: () => sheet?.tactics,
     show,
-    // Máy khách báo khi người chơi tới gần hoặc rời rương kho
-    atVault(on) {
-      if (on === byVault) return;
-      byVault = on;
-      render();
-    },
-    atForge(on) {
-      if (on === byForge) return;
-      byForge = on;
-      render();
+    // Mở cửa hàng ở đúng loại hàng của người bán vừa gặp
+    browse(name) {
+      stall.kind = stalls.findIndex(([text]) => text === name);
+      stall.key = null;
     },
     // Về màn hình đầu: nhân vật sau có túi riêng
     forget() {
@@ -1663,6 +2672,26 @@ export function createPack(send, rules, onLearn = () => {}) {
       fresh.clear();
       offer = null;
       $("upgrade").hidden = true;
+    },
+    // Gợi ý của máy chủ thành bản nháp, người chơi sửa thêm hoặc bấm Áp dụng
+    advise({ stats, why, ratio }) {
+      draft = stats;
+      const most = Object.entries(stats)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, n]) => rules.attributes[k] + " +" + n)
+        .join(", ");
+      reason =
+        "Gợi ý: " +
+        most +
+        ". " +
+        (why.length
+          ? "Đủ điều kiện dùng " + why.join(", ") + "; phần còn lại "
+          : "Điểm ") +
+        "chia theo tỷ lệ của nghề: " +
+        ratio +
+        ". ";
+      ask();
+      render();
     },
     foresee({ draft: key, stats, ...rest }) {
       if (key.equip !== undefined)
@@ -1673,6 +2702,7 @@ export function createPack(send, rules, onLearn = () => {}) {
     update(next) {
       const old = sheet;
       sheet = next;
+      follow(old);
       notice(old);
       suggest();
       render();
@@ -1686,6 +2716,8 @@ export function createPack(send, rules, onLearn = () => {}) {
         p.max,
         p.maxmp,
         p.maxsp,
+        p.force,
+        p.rank,
         p.potions,
         p.mana,
         p.wind,

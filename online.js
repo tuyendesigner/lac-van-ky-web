@@ -4,7 +4,7 @@ async function boot() {
   const { socket } = await res.json();
   if (!socket)
     throw Error(
-      "Máy chủ Internet chưa mở. Tiến độ của bạn vẫn được giữ trên máy chủ tại nhà.",
+      "Chưa mở kết nối Internet. Khi dùng Wi-Fi tại nhà, hãy mở địa chỉ máy chủ nội bộ để chơi.",
     );
   const endpoint = new URL(socket);
   if (
@@ -35,6 +35,17 @@ boot().catch((e) => {
   retry.style.cssText =
     "text-align:center;background:#ffd18a;color:#12212e;font-weight:700";
   retry.onclick = () => location.reload();
-  box.append(title, hint, retry);
+  const preview = document.createElement("img");
+  preview.src = "./preview-game.png";
+  preview.alt = "Ảnh chơi thử tại Ngôi Làng Pháp Thuật";
+  preview.style.cssText =
+    "height:min(46dvh,460px);max-width:100%;object-fit:contain;margin:8px auto;border-radius:10px";
+  const caption = document.createElement("strong");
+  caption.textContent = "Ảnh chơi thử · 8 nghề · 49 vùng đất";
+  box.style.overflow = "auto";
+  box.style.justifyItems = "center";
+  box.style.alignContent = "safe center";
+  retry.style.padding = "10px 28px";
+  box.append(title, preview, caption, hint, retry);
   document.body.replaceChildren(box);
 });

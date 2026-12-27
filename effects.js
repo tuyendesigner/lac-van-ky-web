@@ -1,7 +1,24 @@
 // Hiệu ứng chiến đấu: tia lửa, mũi tên, cầu phép, kỹ năng và số sát thương.
 // Mọi thứ dùng lại từ kho có sẵn, không tạo vật thể mới khi đang đánh.
 import * as T from "three";
-import { bubble, hot, maps, tick } from "./glow.js";
+import { bubble, hot, maps } from "./glow.js";
+import {
+  FORM,
+  SPAN,
+  gem,
+  guess,
+  molten,
+  natures,
+  paint,
+  pour,
+  scald,
+  shared,
+  sift,
+  tick,
+  veil,
+  veiled,
+  veils,
+} from "./nguyen-to.js";
 import { createBuffs } from "./buffs.js";
 import { spells } from "./spells.js";
 const { view } = window;
@@ -110,37 +127,34 @@ export function createEffects(scene, layer) {
   const pos = new Float32Array(MAX * 3),
     tone = new Float32Array(MAX * 4),
     size = new Float32Array(MAX),
-    // Hướng bay và dáng hạt: 0 đốm tròn, 1 sao bốn cánh, 2 tia lửa kéo dài theo hướng bay
+    // Hướng bay và dáng hạt (FORM trong nguyen-to.js); mark là tuổi và số ngẫu nhiên riêng
     way = new Float32Array(MAX * 4),
+    mark = new Float32Array(MAX * 2),
     grains = Array.from({ length: MAX }, () => ({ life: 0 }));
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(pos, 3));
   geo.setAttribute("tone", new T.BufferAttribute(tone, 4));
   geo.setAttribute("size", new T.BufferAttribute(size, 1));
   geo.setAttribute("way", new T.BufferAttribute(way, 4));
+  geo.setAttribute("mark", new T.BufferAttribute(mark, 2));
   const cloud = new T.Points(
     geo,
     new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      uniforms: { map: { value: glowMap }, scale: { value: 500 } },
-      vertexShader: `attribute vec4 tone; attribute float size; attribute vec4 way;
-        varying vec4 vTone; varying vec3 vWay; uniform float scale;
-        void main() { vTone = tone; vec4 p = modelViewMatrix * vec4(position, 1.0);
+      ...veiled,
+      uniforms: { ...shared, scale: { value: 500 } },
+      vertexShader: `attribute vec4 tone; attribute float size; attribute vec4 way; attribute vec2 mark;
+        varying vec4 vTone; varying vec3 vWay; varying vec2 vMark; uniform float scale;
+        void main() { vTone = tone; vMark = mark; vec4 p = modelViewMatrix * vec4(position, 1.0);
         vec2 d = (modelViewMatrix * vec4(way.xyz, 0.0)).xy; float l = length(d);
         vWay = vec3(l > 0.01 ? d / l : vec2(0.0, 1.0), way.w);
-        gl_PointSize = min(160.0, size * (way.w > 1.5 ? 1.7 : way.w > 0.5 ? 1.35 : 1.0) * scale / -p.z);
+        gl_PointSize = min(200.0, size * scale / -p.z);
         gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `uniform sampler2D map; varying vec4 vTone; varying vec3 vWay;
-        void main() { vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); float a, heat;
-        if (vWay.z > 1.5) { float u = dot(q, vWay.xy), v = q.x * vWay.y - q.y * vWay.x;
-          a = exp(-v * v * 1100.0) * smoothstep(0.5, 0.1, abs(u)); heat = a * smoothstep(-0.1, 0.4, u); }
-        else if (vWay.z > 0.5) { float far = max(0.0, 1.0 - 2.0 * length(q));
-          a = far * far * 0.5 + far * (exp(-abs(q.x) * 60.0) + exp(-abs(q.y) * 60.0)); heat = far * far * 0.9; }
-        else { a = texture2D(map, gl_PointCoord).a; heat = a * a * 0.5; }
-        gl_FragColor = vec4(mix(vTone.rgb, vec3(1.0), min(1.0, heat)), vTone.a * min(1.0, a));
-        #include <colorspace_fragment>
+      fragmentShader: `varying vec4 vTone; varying vec3 vWay; varying vec2 vMark;
+        ${paint}
+        void main() { float cover;
+        vec4 c = paint(vWay.z, vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y), vWay.xy, vMark.x, vMark.y, vTone.rgb, cover);
+        c.a *= vTone.a; if (c.a < 0.004) discard;
+        ${pour}
         }`,
     }),
   );
@@ -148,6 +162,13 @@ export function createEffects(scene, layer) {
   scene.add(cloud);
   let next = 0;
   const color = new T.Color();
+  // Nguyên tố của chiêu đang vẽ; run() giữ lại cho những khung hình sau
+  let nature = null,
+    // Phép ban lên người: lửa chỉ cháy thấp quanh chân, không trùm nhân vật
+    gentle = false;
+  const burnt = (skin, hue) =>
+    skin === "lua" || skin === "hon" ? scald(hue, skin === "hon") : hue;
+  const essence = (hue) => (nature === "mau" ? guess(hue) : nature);
   function grain(
     x,
     y,
@@ -160,8 +181,31 @@ export function createEffects(scene, layer) {
     life,
     fall = 0,
     drag = 0,
-    form = Math.random() < 0.4 ? 1 : 0,
+    form,
   ) {
+    if (form === undefined) {
+      // Trong một chiêu có nguyên tố thì hạt lấy dáng theo nguyên tố đó
+      const mix = nature && sift(nature, hue);
+      if (mix) {
+        const [shape, , sink, brake, wide, last, own] = mix;
+        form = shape;
+        fall = sink ?? fall;
+        drag = Math.max(drag, brake);
+        big *= wide;
+        life *= last;
+        // Lưỡi lửa bay chậm hơn tia lửa để dính thành đám cháy
+        if (shape === FORM.fire) {
+          vx *= 0.6;
+          vz *= 0.6;
+          if (gentle) {
+            big *= 0.55;
+            vy *= 0.6;
+          }
+          hue = scald(hue, essence(hue) === "hon");
+        }
+        hue = own ?? hue;
+      } else form = Math.random() < 0.4 ? 1 : 0;
+    }
     const g = grains[next];
     next = (next + 1) % MAX;
     color.set(hue);
@@ -178,6 +222,7 @@ export function createEffects(scene, layer) {
       fall,
       drag,
       form,
+      seed: Math.random(),
     });
     g.r = color.r;
     g.g = color.g;
@@ -212,7 +257,7 @@ export function createEffects(scene, layer) {
         life * (0.6 + Math.random() * 0.6),
         fall,
         2.5,
-        i % 3 ? 2 : 1,
+        nature ? undefined : i % 3 ? 2 : 1,
       );
     }
   }
@@ -230,7 +275,7 @@ export function createEffects(scene, layer) {
   // step(k từ 0 đến 1, vật thể, dt); end chạy khi hết hạn
   function run(o, life, step, end, wait = 0) {
     if (o && wait) o.visible = false;
-    live.push({ o, life, step, end, age: -wait });
+    live.push({ o, life, step, end, age: -wait, nature, gentle });
   }
   // rich: hiệu ứng của nghề chia hạng che bớt nền thay vì chỉ cộng sáng, để màu không bạc trên nền đá sáng
   let rich = false,
@@ -305,9 +350,11 @@ export function createEffects(scene, layer) {
     o.position.copy(p);
     o.material.color.set(hue);
     o.material.rotation = Math.random() * 6.28;
+    // Lửa, khói, băng có thân riêng nên chớp chỉ làm nền, không tẩy trắng màu
+    const dim = veils.includes(essence(hue)) ? 0.5 : 1;
     run(o, life, (k) => {
       o.scale.setScalar(big * (0.7 + 0.7 * (1 - (1 - k) ** 2)));
-      o.material.opacity = (1 - k) ** 1.3;
+      o.material.opacity = (1 - k) ** 1.3 * dim;
     });
     // Chớp gần đất hắt sáng xuống sân
     if (p.y > 2 || big < 1.6) return;
@@ -318,18 +365,26 @@ export function createEffects(scene, layer) {
     pool.position.set(p.x, 0.11, p.z);
     pool.scale.setScalar(big * 0.95);
     pool.material.color.set(hue);
-    run(pool, life * 1.5, (k) => (pool.material.opacity = 0.55 * (1 - k)));
+    run(
+      pool,
+      life * 1.5,
+      (k) => (pool.material.opacity = 0.55 * dim * (1 - k)),
+    );
   }
   function ring(p, hue, from, to, life = 0.4, wait = 0) {
     to *= might;
     led(hue);
-    const o = take(
-      kindOf("ring"),
-      () => new T.Mesh(flat, hot(tinted({ map: maps.wave }))),
-    );
+    const skin = veils.includes(essence(hue)) && essence(hue),
+      dim = gentle && (skin === "lua" || skin === "hon") ? 0.5 : 1,
+      o = skin
+        ? take("vong-" + skin, () => new T.Mesh(flat, veil(skin, true)))
+        : take(
+            kindOf("ring"),
+            () => new T.Mesh(flat, hot(tinted({ map: maps.wave }))),
+          );
     o.position.set(p.x, 0.16, p.z);
     o.rotation.y = Math.random() * 6.28;
-    o.material.color.set(hue);
+    o.material.color.set(burnt(skin, hue));
     run(
       o,
       life,
@@ -337,7 +392,9 @@ export function createEffects(scene, layer) {
         const e = 1 - (1 - k) ** 2;
         // Ảnh sóng chừa một phần mười ở mép
         o.scale.setScalar((from + (to - from) * e) * 1.1);
-        o.material.opacity = (1 - k) ** 1.2;
+        const show = (1 - k) ** 1.2;
+        if (skin) o.material.fade(show * dim);
+        else o.material.opacity = show;
       },
       null,
       wait,
@@ -607,7 +664,16 @@ export function createEffects(scene, layer) {
   // ---------- Cầu phép ----------
   const ball = new T.IcosahedronGeometry(0.17, 1);
   // Cây lao bay: thân dài, mũi pha lê, vệt gió phía sau
-  function javelin(from, aim, life, end, wait = 0, arc = 0.25, hue = 0x7ff0e6) {
+  function javelin(
+    from,
+    aim,
+    life,
+    end,
+    wait = 0,
+    arc = 0.25,
+    hue = 0x7ff0e6,
+    spear = null,
+  ) {
     const o = take("javelin", () => {
         const g = new T.Group();
         g.add(
@@ -637,6 +703,10 @@ export function createEffects(scene, layer) {
       start = from.clone(),
       last = start.clone();
     o.children[2].material.color.set(hue);
+    // Có cây lao thật vừa rời tay thì nó bay thay cho thân lao vẽ sẵn
+    o.children[3]?.removeFromParent();
+    o.children[0].visible = o.children[1].visible = !spear;
+    if (spear) o.add(spear);
     run(
       o,
       life,
@@ -692,9 +762,12 @@ export function createEffects(scene, layer) {
             spread(0.4),
             spread(0.4),
             spread(0.4),
-            i % 2 ? 0xff7a28 : 0xffd070,
-            0.32,
-            0.35,
+            i % 4 ? 0xff6a14 : 0xffd070,
+            i % 4 ? 0.34 : 0.2,
+            0.4,
+            -2,
+            1,
+            i % 4 ? FORM.fire : FORM.star,
           );
       },
       end,
@@ -784,13 +857,25 @@ export function createEffects(scene, layer) {
     radius *= might;
     tall *= might;
     led(hue);
-    const o = take(kindOf("pillar"), () => {
+    // Cột của lửa, hồn, độc, băng là màn lửa hoặc khói cuộn thay cho tia sáng thẳng
+    const skin = veils.includes(essence(hue)) && essence(hue),
+      low = gentle && (skin === "lua" || skin === "hon");
+    if (low) {
+      radius = Math.max(radius, 1.25);
+      tall = Math.min(tall * 0.2, 0.9);
+    }
+    const o = take(skin ? "cot-" + skin : kindOf("pillar"), () => {
       const g = new T.Group();
       for (let i = 0; i < 2; i++)
-        g.add(new T.Mesh(tube, hot(tinted({ map: maps.shaft }))));
+        g.add(
+          new T.Mesh(
+            tube,
+            skin ? veil(skin) : hot(tinted({ map: maps.shaft })),
+          ),
+        );
       return g;
     });
-    for (const m of o.children) m.material.color.set(hue);
+    for (const m of o.children) m.material.color.set(burnt(skin, hue));
     run(
       o,
       life,
@@ -807,8 +892,10 @@ export function createEffects(scene, layer) {
           tall * grow,
           radius * (0.7 + 0.3 * grow),
         );
-        for (const m of o.children)
-          m.material.opacity = 0.85 * Math.min(1, (1 - k) * 2);
+        const show = (low ? 0.6 : 0.85) * Math.min(1, (1 - k) * 2);
+        for (const { material } of o.children)
+          if (skin) material.fade(show);
+          else material.opacity = show;
       },
       null,
       wait,
@@ -917,8 +1004,23 @@ export function createEffects(scene, layer) {
   }
   const spike = new T.ConeGeometry(0.095, 0.5, 5).translate(0, 0.2, 0),
     crystal = (() => {
-      const g = new T.OctahedronGeometry(0.1).scale(0.75, 3, 0.75);
-      return g.translate(0, 0.22, 0);
+      // Lăng trụ sáu cạnh, đầu nhọn lệch
+      const g = new T.CylinderGeometry(0.055, 0.075, 0.4, 6, 1, true)
+          .toNonIndexed()
+          .translate(0, 0.16, 0),
+        top = new T.ConeGeometry(0.055, 0.16, 6, 1, true)
+          .toNonIndexed()
+          .translate(0, 0.44, 0),
+        out = new T.BufferGeometry();
+      for (const name of ["position", "normal", "uv"]) {
+        const a = g.attributes[name],
+          b = top.attributes[name];
+        out.setAttribute(
+          name,
+          new T.Float32BufferAttribute([...a.array, ...b.array], a.itemSize),
+        );
+      }
+      return out;
     })();
   const rockSet = [0x6b5540, 0x87694a, 0x4f4238].map(
       (c) =>
@@ -930,28 +1032,8 @@ export function createEffects(scene, layer) {
           emissiveIntensity: 0.45,
         }),
     ),
-    thornSet = [0x5b2aa8, 0x7fd83a, 0x3a1a70].map(
-      (c) =>
-        new T.MeshStandardMaterial({
-          color: c,
-          flatShading: true,
-          roughness: 0.4,
-          emissive: c,
-          emissiveIntensity: 0.7,
-        }),
-    ),
-    iceSet = [0xbfeeff, 0x7fd0ff, 0xe9fbff].map(
-      (c) =>
-        new T.MeshStandardMaterial({
-          color: c,
-          emissive: 0x2a7fc0,
-          emissiveIntensity: 0.55,
-          flatShading: true,
-          roughness: 0.15,
-          transparent: true,
-          opacity: 0.86,
-        }),
-    );
+    thornSet = [0x5b2aa8, 0x7fd83a, 0x3a1a70].map((c) => gem(c)),
+    iceSet = [0x7fccff, 0x3f9cf0, 0xb8e8ff].map((c) => gem(c));
   // Hạt bay vòng quanh một tâm có thể di chuyển
   function swirl(
     follow,
@@ -1184,8 +1266,23 @@ export function createEffects(scene, layer) {
       const g = new T.Group();
       g.add(
         new T.Mesh(
-          new T.DodecahedronGeometry(0.75),
-          new T.MeshBasicMaterial({ color: 0x9a441c }),
+          // Đá sần sùi: xê dịch từng đỉnh theo vị trí nên các mặt vẫn khít nhau
+          (() => {
+            const rock = new T.IcosahedronGeometry(0.75, 2),
+              at = rock.attributes.position,
+              v = new T.Vector3();
+            for (let i = 0; i < at.count; i++) {
+              v.fromBufferAttribute(at, i);
+              v.multiplyScalar(
+                1 +
+                  0.16 * Math.sin(v.x * 6 + v.y * 4) * Math.sin(v.z * 7) +
+                  0.1 * Math.sin(v.y * 11 + v.x * 3),
+              );
+              at.setXYZ(i, v.x, v.y, v.z);
+            }
+            return rock;
+          })(),
+          molten(),
         ),
       );
       for (const [hue, big] of [
@@ -1226,9 +1323,12 @@ export function createEffects(scene, layer) {
             spread(1) - 3,
             3 + spread(1),
             spread(1) - 1,
-            i % 3 ? 0xff7a30 : 0xffc060,
-            0.6,
-            0.45,
+            i % 6 ? 0xff5a10 : 0x2b201c,
+            i % 6 ? 0.75 : 0.9,
+            i % 6 ? 0.5 : 1,
+            -1,
+            1,
+            i % 6 ? FORM.fire : FORM.mist,
           );
       },
       () => {
@@ -1776,6 +1876,8 @@ export function createEffects(scene, layer) {
       tinted,
       kindOf,
       glowMap,
+      FORM,
+      essence,
     }),
   )) {
     skills[role] = list;
@@ -1836,16 +1938,7 @@ export function createEffects(scene, layer) {
     ring(p, 0x9fffd8, 0.4, 1.8, 0.6);
   }
   // Khối băng bọc quái đang đông cứng, gắn vào thân quái
-  const shell = new T.MeshStandardMaterial({
-    color: 0x9fe4ff,
-    emissive: 0x2a8ac8,
-    emissiveIntensity: 0.6,
-    transparent: true,
-    opacity: 0.55,
-    flatShading: true,
-    roughness: 0.15,
-    depthWrite: false,
-  });
+  const shell = gem(0x7fccff, true, 0.72);
   function frost() {
     const g = new T.Group();
     for (let i = 0; i < 7; i++) {
@@ -1905,14 +1998,19 @@ export function createEffects(scene, layer) {
           [0xffd060, 0xff7a1c],
           [0xfff0c0, 0xff8ad0],
         ][look][+!!i],
-        look ? 0.36 : 0.26,
+        look ? 0.36 : 0.3,
         0.7,
+        -0.4,
+        1,
+        // Độc là bọt và khói, cháy là lưỡi lửa, thánh hỏa là đốm sáng
+        [i ? FORM.mist : FORM.bubble, FORM.fire, FORM.star][look],
       );
   };
   // ---------- Số sát thương ----------
   const labels = [];
   const point = new T.Vector3();
-  function number(p, text, look) {
+  // drop: dời xuống bao nhiêu điểm ảnh, để xếp nhiều dòng ngay ngắn
+  function number(p, text, look, drop) {
     let n = labels.find((l) => !l.life);
     if (!n) {
       if (labels.length >= 28)
@@ -1926,12 +2024,17 @@ export function createEffects(scene, layer) {
     n.el.textContent = text;
     n.el.className = look;
     Object.assign(n, {
-      x: p.x + spread(0.3),
+      x: p.x + (drop === undefined ? spread(0.3) : 0),
       y: p.y,
       z: p.z,
+      drop: drop || 0,
       age: 0,
-      life: look === "level" ? 1.6 : 0.85,
+      life: drop !== undefined ? 2.4 : look === "level" ? 1.6 : 0.85,
     });
+  }
+  // Đẩy các dòng xếp hàng đang hiện lên cao thêm
+  function lift(by) {
+    for (const n of labels) if (n.life && n.drop) n.drop -= by;
   }
   // Màn kết của chiêu hạng cao, nổ cùng lúc đòn trúng: hạng III thêm sóng và cột sáng,
   // hạng IV thêm trận lớn và vành cột sáng, hạng V có trụ trời, sét và rung màn hình
@@ -2014,6 +2117,37 @@ export function createEffects(scene, layer) {
         }
         return;
       }
+      climax(at, hue, wide);
+    });
+  }
+  // Đòn kết hạng V theo nguyên tố
+  function climax(at, hue, wide) {
+    const kind = essence(hue),
+      spots = (n, fn) => {
+        for (let i = 0; i < n; i++) {
+          const a = i * 2.4,
+            r = wide * Math.sqrt((i + 0.5) / n);
+          later(i * 0.05, () =>
+            fn({ x: at.x + Math.cos(a) * r, z: at.z + Math.sin(a) * r }, i),
+          );
+        }
+      };
+    if (kind === "lua" || kind === "hon")
+      return spots(9, (q, i) => {
+        pillar(q, hue, 0.6, 3 + (i % 3), 0.8);
+        burst(new T.Vector3(q.x, 0.4, q.z), hue, 8, 3, 0.5, 0.8, 0, 3);
+      });
+    if (kind === "bang")
+      return spots(7, (q) => {
+        cluster("ice", q, 1.1, 1.4, 0, () => shards(30, crystal, iceSet));
+        burst(new T.Vector3(q.x, 0.8, q.z), 0xc8ecff, 7, 3, 0.4, 1, 3, 3);
+      });
+    if (kind === "doc")
+      return spots(9, (q) => {
+        pillar(q, hue, 0.7, 2.6, 1.1);
+        burst(new T.Vector3(q.x, 0.3, q.z), hue, 9, 1.6, 0.4, 1.1, 0, 1.6);
+      });
+    if (kind === "set")
       for (let i = 0; i < 3; i++) {
         const a = i * 2.09 + Math.random();
         bolt(
@@ -2029,7 +2163,11 @@ export function createEffects(scene, layer) {
           i * 0.12,
         );
       }
-    });
+    else if (kind)
+      spots(8, (q) => {
+        pillar(q, hue, 0.22, 8, 0.6);
+        burst(new T.Vector3(q.x, 0.5, q.z), hue, 6, 2, 0.34, 1, 0, 2);
+      });
   }
   // Độ rung còn lại của màn hình, game.js đọc mỗi khung hình
   let shaken = 0;
@@ -2058,11 +2196,17 @@ export function createEffects(scene, layer) {
       g.z += g.vz * dt;
       pos.set([g.x, g.y, g.z], i * 3);
       const glint = g.form === 1 ? 0.7 + 0.3 * Math.sin(g.age * 26 + i) : 1;
-      tone.set([g.r, g.g, g.b, (1 - k * k) * glint], i * 4);
+      // Các dáng nguyên tố tự tàn theo tuổi, không mờ đều
+      tone.set([g.r, g.g, g.b, g.form > 2 ? 1 : (1 - k * k) * glint], i * 4);
+      mark.set([k, g.seed], i * 2);
       way.set([g.vx, g.vy, g.vz, g.form], i * 4);
-      size[i] = g.big * (1 - k * 0.5);
+      size[i] =
+        g.big *
+        SPAN[g.form] *
+        // Khói nở ra, còn lại co dần
+        (g.form === FORM.mist ? 0.6 + 0.8 * k : 1 - k * 0.5);
     }
-    for (const name of ["position", "tone", "size", "way"])
+    for (const name of ["position", "tone", "size", "way", "mark"])
       geo.attributes[name].needsUpdate = true;
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
@@ -2070,6 +2214,7 @@ export function createEffects(scene, layer) {
       if (e.age < 0) continue;
       if (e.o) e.o.visible = true;
       const k = Math.min(1, e.age / e.life);
+      ({ nature, gentle } = e);
       e.step(k, dt);
       if (k < 1) continue;
       live.splice(i, 1);
@@ -2079,6 +2224,8 @@ export function createEffects(scene, layer) {
       }
       e.end?.();
     }
+    nature = null;
+    gentle = false;
     for (const n of labels) {
       if (!n.life) continue;
       n.age += dt;
@@ -2088,8 +2235,15 @@ export function createEffects(scene, layer) {
         n.el.style.opacity = 0;
         continue;
       }
-      point.set(n.x, n.y + 0.5 + k * 1.1, n.z).project(camera);
-      n.el.style.transform = `translate(-50%,-50%) translate(${((point.x + 1) / 2) * view.w}px,${((1 - point.y) / 2) * view.h}px) scale(${k < 0.12 ? 1.5 - k * 4 : 1})`;
+      point
+        .set(n.x, n.y + 0.5 + k * (n.life > 2 ? 0.5 : 1.1), n.z)
+        .project(camera);
+      // Góc nhìn 3D: chỗ ở sau lưng máy quay thì không hiện số
+      if (point.z > 1) {
+        n.el.style.opacity = 0;
+        continue;
+      }
+      n.el.style.transform = `translate(-50%,-50%) translate(${((point.x + 1) / 2) * view.w}px,${((1 - point.y) / 2) * view.h + n.drop}px) scale(${k < 0.12 ? 1.5 - k * 4 : 1})`;
       n.el.style.opacity = k > 0.65 ? (1 - k) / 0.35 : 1;
     }
   }
@@ -2110,6 +2264,7 @@ export function createEffects(scene, layer) {
     arrow,
     orb,
     number,
+    lift,
     dart,
     javelin,
     cast(role, n, scene) {
@@ -2117,11 +2272,15 @@ export function createEffects(scene, layer) {
       rich = deep.has(role);
       might = [0.66, 0.84, 1, 1.16, 1.34][tier - 1];
       lead = { worth: 0.12, hue: scene.hue ?? 0xffffff };
+      nature = natures[role][n];
+      gentle = !!scene.blessing;
       skills[role][n](scene);
       if (!scene.plain) finale(scene, tier, lead, role);
       might = 1;
       lead = null;
       rich = false;
+      nature = null;
+      gentle = false;
     },
     bolt,
     chain,

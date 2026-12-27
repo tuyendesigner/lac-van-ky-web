@@ -1258,8 +1258,10 @@ export function spells(kit) {
         Math.sin(a) * 2.4,
         leaf[i % 3],
         0.4,
-        1.3,
-        3.4,
+        1.6,
+        2.4,
+        0.6,
+        kit.FORM.leaf,
       );
     }
   }
@@ -1284,21 +1286,46 @@ export function spells(kit) {
   // Cầu phép bay: vệt màu dày, nổ khi tới
   function comet(from, aim, life, hues, big, end, arc = 0.3) {
     const start = from.clone(),
-      at = new T.Vector3();
-    streak(start, aim, life, hues[1], 0.26 * big, arc);
+      at = new T.Vector3(),
+      // Lửa và hồn hỏa: thân là lưỡi lửa cháy, không cần quả cầu
+      burns = ["lua", "hon"].includes(kit.essence(hues[1]));
+    if (!burns) streak(start, aim, life, hues[1], 0.26 * big, arc);
     streak(start, aim, life, hues[0], 0.12 * big, arc);
+    const ball = kit.take("cau-phep", () => {
+      const g = new T.Group();
+      for (const r of [0.24, 0.13])
+        g.add(new T.Mesh(new T.IcosahedronGeometry(r, 2), kit.tinted()));
+      return g;
+    });
+    ball.scale.setScalar(big);
+    ball.children.forEach((m, i) => {
+      m.material.color.set(hues[1 - i]);
+      m.material.opacity = burns ? 0 : 0.8;
+    });
     kit.run(
-      kit.take("cau-phep", () => {
-        const g = new T.Group();
-        for (const r of [0.34, 0.2])
-          g.add(new T.Mesh(new T.IcosahedronGeometry(r, 2), kit.tinted()));
-        return g;
-      }),
+      ball,
       life,
       (k) => {
         at.lerpVectors(start, aim(), k);
         at.y += Math.sin(Math.PI * k) * arc;
+        ball.position.copy(at);
         flash(at, hues[1], 1.5 * big, 0.12);
+        if (burns)
+          for (let i = 0; i < 5; i++)
+            kit.grain(
+              at.x + kit.spread(0.09 * big),
+              at.y + kit.spread(0.09 * big),
+              at.z + kit.spread(0.09 * big),
+              kit.spread(0.3),
+              0.4,
+              kit.spread(0.3),
+              hues[1],
+              0.46 * big,
+              0.36,
+              -1.5,
+              1,
+              kit.FORM.fire,
+            );
         for (let i = 0; i < 3; i++)
           kit.grain(
             at.x + kit.spread(0.2 * big),
@@ -1512,7 +1539,8 @@ export function spells(kit) {
     ({ body, life }) => {
       bless(body, life, magma, 4);
       soon(life, () => {
-        quake(body, magma, 2);
+        ring(body, magma[1], 0.4, 2.6, 0.6);
+        scorch(body, 1.3);
         blaze(body, 2, magma);
       });
     },
@@ -1954,6 +1982,9 @@ export function spells(kit) {
             heart[1 + (i % 2)],
             0.5,
             1.1,
+            0,
+            0,
+            0,
           );
         }
       });
@@ -2078,12 +2109,16 @@ export function spells(kit) {
   // ---------- Phi Lao: lao vàng, gió, sét, băng, lửa ----------
   const amber = [0xfff6d8, 0xf09a18, 0xffd870],
     ghost = [0xf4f0ff, 0x7060a0, 0xc8b8ff];
+  // Người đang ra chiêu: spear(cỡ) cho bản sao cây lao đang cầm, loose(lúc ném, lúc trúng) để tay trống
+  let holder = {};
   // Phóng một mũi lao tới đúng giây t: thân lao, vệt màu, cú trúng
   function throwAt(from, aim, t, hues, big = 1, arc = 0.2, hit) {
-    const fly = Math.min(0.28, Math.max(0.12, t * 0.7));
+    const fly = Math.min(0.28, Math.max(0.12, t * 0.7)),
+      { spear } = holder;
+    holder.loose?.(t - fly, t);
     soon(t - fly, () => {
       flash(from, hues[1], 1.5 * big, 0.14);
-      kit.javelin(from.clone(), aim, fly, null, 0, arc, hues[1]);
+      kit.javelin(from.clone(), aim, fly, null, 0, arc, hues[1], spear?.(big));
       streak(from.clone(), aim, fly, hues[1], 0.2 * big, arc);
       streak(from.clone(), aim, fly, hues[0], 0.09 * big, arc);
     });
@@ -2704,7 +2739,10 @@ export function spells(kit) {
     2: mage,
     3: nun,
     4: fighter,
-    6: lancer,
+    6: lancer.map((spell) => (o) => {
+      holder = o;
+      spell(o);
+    }),
     7: engineer,
   };
 }

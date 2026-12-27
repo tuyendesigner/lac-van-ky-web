@@ -2,7 +2,20 @@
 // 10 giây cuối nhấp nháy và mờ dần tới khi mất. Máy chủ gửi glow: [[nghề * 100 + số chiêu, giây còn lại]],
 // 11 nghĩa là còn hơn 10 giây.
 import * as T from "three";
+import { eye } from "./goc-nhin.js";
 import { bubble, hot, maps } from "./glow.js";
+import {
+  aura,
+  clock,
+  gem,
+  nimbus,
+  orbiters,
+  plumage,
+  sigil,
+  silhouette,
+  veil,
+  wyrm,
+} from "./nguyen-to.js";
 const TAU = Math.PI * 2,
   FADE = 10;
 // ---------- Hình khối ----------
@@ -32,7 +45,7 @@ const mirror = (half) => [
     .filter(([x]) => x)
     .map(([x, y]) => [-x, y]),
 ];
-// Hai mươi hình, chỉ dựng khi cần tới lần đầu
+// Các hình, chỉ dựng khi cần tới lần đầu
 const makers = {
   heart: () =>
     shape((s) => {
@@ -100,23 +113,6 @@ const makers = {
       bevelThickness: 0.04,
     });
   },
-  crown: () =>
-    path(
-      mirror([
-        [0, 0.55],
-        [0.2, 0.05],
-        [0.44, 0.36],
-        [0.56, -0.3],
-        [0, -0.38],
-      ]),
-      0.2,
-    ),
-  leaf: () =>
-    shape((s) => {
-      s.moveTo(0, 0.55);
-      s.quadraticCurveTo(0.42, 0.08, 0, -0.55);
-      s.quadraticCurveTo(-0.42, 0.08, 0, 0.55);
-    }, 0.04),
   plume: () =>
     shape((s) => {
       s.moveTo(0, -0.7);
@@ -124,15 +120,6 @@ const makers = {
       s.quadraticCurveTo(-0.24, 0.3, -0.13, -0.2);
       s.lineTo(0, -0.7);
     }, 0.03),
-  flame: () =>
-    shape((s) => {
-      s.moveTo(0, -0.55);
-      s.bezierCurveTo(0.56, -0.5, 0.44, 0.1, 0.24, 0.26);
-      s.quadraticCurveTo(0.2, 0.06, 0.1, 0.02);
-      s.quadraticCurveTo(0.2, 0.44, -0.08, 0.78);
-      s.quadraticCurveTo(-0.06, 0.36, -0.28, 0.14);
-      s.bezierCurveTo(-0.54, -0.16, -0.38, -0.54, 0, -0.55);
-    }, 0.14),
   bolt: () =>
     path(
       [
@@ -233,14 +220,6 @@ const makers = {
       bevelThickness: 0.03,
     });
   },
-  snow: () =>
-    path(
-      Array.from({ length: 36 }, (_, i) => {
-        const r = [0.7, 0.28, 0.5, 0.16, 0.5, 0.28][i % 6];
-        return [Math.sin((i * TAU) / 36) * r, Math.cos((i * TAU) / 36) * r];
-      }),
-      0.06,
-    ),
   hex: () =>
     path(
       Array.from({ length: 6 }, (_, i) => [
@@ -255,14 +234,20 @@ const makers = {
 };
 const forms = {};
 const form = (name) => (forms[name] ||= makers[name]());
-// Vầng hào quang trên đầu, vòng năng lượng, cánh, thân rồng
-const halo = new T.TorusGeometry(0.42, 0.045, 8, 40).rotateX(Math.PI / 2),
-  band = new T.CylinderGeometry(1, 1, 0.34, 40, 1, true),
+// Bóng của hình cho dấu hiệu trên đầu; con mắt có thêm con ngươi
+const outlines = {};
+const outline = (name) =>
+  (outlines[name] ||= silhouette([
+    [form(name), 1],
+    ...(name === "eye" ? [[form("orb"), 0.3]] : []),
+  ]));
+// Vòng năng lượng, cánh, thân rồng
+const band = new T.CylinderGeometry(1, 1, 0.34, 40, 1, true),
   plane = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-// Ba tầng lông vũ xòe từ vai; màu đỉnh sáng dần ra đầu lông
+// Ba tầng lông vũ xòe từ vai; uv là chỗ trên từng lông, plumage() vẽ mép mềm
 const wing = (() => {
   const at = [],
-    tone = [],
+    across = [],
     idx = [];
   for (let layer = 0; layer < 3; layer++)
     for (let i = 0; i < 9 - layer * 2; i++) {
@@ -273,11 +258,12 @@ const wing = (() => {
         side = [-dir[1], dir[0]],
         root = [0.08 + k * 0.05, 0.1 - k * 0.28],
         from = at.length / 3;
-      for (const [d, w, glow] of [
-        [0.1, 0.05, 0.12],
-        [0.55, 0.12, 0.5],
-        [0.88, 0.09, 0.85],
-        [1, 0, 1],
+      // Lông rộng gấp đôi hình thấy được vì mép tan dần trong shader
+      for (const [d, w] of [
+        [0.1, 0.08],
+        [0.45, 0.19],
+        [0.78, 0.2],
+        [1, 0.11],
       ])
         for (const s of [-1, 1]) {
           at.push(
@@ -285,7 +271,7 @@ const wing = (() => {
             root[1] + dir[1] * far * d + side[1] * w * s - d * d * 0.12,
             layer * 0.03 - d * 0.18,
           );
-          tone.push(1, 1, 1, s < 0 ? glow : glow * 0.45);
+          across.push(s, d);
         }
       for (let j = 0; j < 3; j++) {
         const a = from + j * 2;
@@ -294,7 +280,7 @@ const wing = (() => {
     }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
-  g.setAttribute("color", new T.Float32BufferAttribute(tone, 4));
+  g.setAttribute("uv", new T.Float32BufferAttribute(across, 2));
   return g.setIndex(idx);
 })();
 // Rồng cuộn quanh người: thân thuôn hai đầu theo đường xoắn, đầu có sừng
@@ -303,7 +289,7 @@ export const dragon = (() => {
   return () => {
     if (made) return made;
     const N = 72,
-      SIDES = 7,
+      SIDES = 12,
       at = [],
       idx = [],
       spot = (k) =>
@@ -325,7 +311,7 @@ export const dragon = (() => {
       for (let j = 0; j < SIDES; j++) {
         const a = (j / SIDES) * TAU,
           // Vây lưng nhô lên từng nhịp
-          fin = j === 0 ? 1.5 + 0.7 * (i % 3 === 0) : 1;
+          fin = j === 0 ? 1.5 + 0.35 * Math.sin(i * 1.05) : 1;
         at.push(
           ...p
             .clone()
@@ -365,66 +351,88 @@ export const dragon = (() => {
 })();
 // ---------- Mỗi phép một dấu hiệu ----------
 // Khóa là nghề * 100 + số chiêu. over: hình trên đầu (tall: cao hẳn lên), ring: hình xoay quanh người [hình, số, cao],
-// shell: vỏ cầu ("vay" là vảy rồng), halo, wings, bands, gust: gió, blaze: lửa, dragon, paint: hình dưới chân, mote: hạt bay lên
+// shell: vỏ cầu ("vay" là vảy rồng), halo, wings, bands, blaze: vòng lửa thấp quanh chân, dragon, paint: hình dưới chân, mote: hạt bay lên.
+// Nguyên tố trong nguyen-to.js: orbit [nguyên tố, số tâm xoay, màu riêng], đặt ở y, radius, cỡ big;
+// aura: nguyên tố bao quanh người, much là độ dày
 const WEAR = {
   // Hiệp Sỹ
-  1: { hue: 0xffd75a, halo: 1, mote: 1 },
+  1: { hue: 0xffd75a, halo: 1, aura: "sang" },
   3: { hue: 0xffc23c, over: "sword" },
   6: { hue: 0x5a9cff, ring: ["hex", 3, 1.1] },
   7: { hue: 0xffd060, ring: ["shield", 4, 1] },
   11: { hue: 0x4a96ff, shell: 1 },
   12: { hue: 0xffe28a, wings: 1 },
-  17: { hue: 0xfff0a8, over: "cross", mote: 1 },
+  17: { hue: 0xfff0a8, over: "cross", aura: "sang" },
   // Cung Thủ
   100: { hue: 0x7ce85a, over: "eye" },
   103: { hue: 0xd89a50, ring: ["plume", 3, 1.5] },
-  107: { hue: 0xffc93c, ring: ["plume", 5, 1.2], mote: 1 },
+  107: { hue: 0xffc93c, ring: ["plume", 5, 1.2] },
   110: { hue: 0x9ab8f0, paint: 1 },
-  112: { hue: 0x5fdc6a, ring: ["leaf", 7, 1], mote: 1 },
+  112: { hue: 0x5fdc6a, aura: "la" },
   // Pháp Sư
-  202: { hue: 0xff8a2a, over: "crown" },
-  205: { hue: 0xff6a24, ring: ["flame", 3, 1.2] },
+  // Thiên Đỉnh: vương miện lửa
+  202: { hue: 0xff5a10, orbit: [["lua", 5]], y: 2.5, radius: 0.3, big: 0.32 },
+  // Phú Linh ban ba nguyên tố nên quanh người có cả lửa, băng và sét
+  205: {
+    hue: 0xff5a10,
+    orbit: [
+      ["lua", 1, 0xff5a10],
+      ["bang", 1, 0x5cb8ff],
+      ["set", 1, 0x8a9cff],
+    ],
+    big: 0.55,
+  },
   207: { hue: 0x4ab4ff, shell: 1 },
-  209: { hue: 0xb070ff, over: "gemstone" },
-  210: { hue: 0x8ad0ff, paint: 1 },
-  211: { hue: 0xff7a2c, blaze: 0.7, paint: 1 },
-  218: { hue: 0x9a7cff, ring: ["orb", 3, 1.3], trail: 1 },
+  209: { hue: 0xb070ff, over: "gemstone", aura: "sang" },
+  210: { hue: 0x8ad0ff, paint: 1, aura: "sang", much: 0.6 },
+  211: { hue: 0xff5a10, blaze: 0.8, paint: 1 },
+  // Tam Hồn: ba ngọn hồn hỏa ba màu
+  218: {
+    hue: 0x8a4cff,
+    orbit: [
+      ["hon", 1, 0x8a3cff],
+      ["hon", 1, 0x18c8ff],
+      ["hon", 1, 0x38e070],
+    ],
+    y: 1.3,
+    big: 0.55,
+  },
   // Thánh Nữ
   305: { hue: 0xd870ff, ring: ["gemstone", 4, 1.1] },
-  310: { hue: 0xff2f5c, over: "heart", tall: 1, mote: 1 },
-  312: { hue: 0x4ae89a, paint: 1, ring: ["leaf", 4, 0.5], mote: 1 },
-  314: { hue: 0x6ab8ff, halo: 1 },
-  317: { hue: 0x5af0c0, ring: ["bolt", 3, 1.2] },
+  310: { hue: 0xff2f5c, over: "heart", tall: 1, aura: "sang", much: 0.6 },
+  312: { hue: 0x4ae89a, paint: 1, aura: "la" },
+  314: { hue: 0x6ab8ff, halo: 1, aura: "sang" },
+  317: { hue: 0x4ad8ff, orbit: [["set", 3]], aura: "set", much: 0.6 },
   318: { hue: 0xffe08a, wings: 1, halo: 1 },
   // Chiến Binh
   406: { hue: 0xffc84a, over: "aim" },
-  408: { hue: 0x8ad8ff, gust: 1 },
-  411: { hue: 0xff7a1c, over: "axe", pair: 1, blaze: 0.6 },
-  416: { hue: 0xff2430, over: "skull", blaze: 1 },
+  408: { hue: 0x8ad8ff, aura: "gio", paint: 1 },
+  411: { hue: 0xff5a10, over: "axe", pair: 1, blaze: 0.7 },
+  416: { hue: 0xe01018, over: "skull", blaze: 0.8, aura: "huyet" },
   // Kỵ Sỹ
-  507: { hue: 0x7a6cff, ring: ["orb", 4, 0.9], trail: 1, small: 1 },
+  507: { hue: 0x5a3cff, orbit: [["hon", 4]], y: 0.9, big: 0.75 },
   509: { hue: 0xff9a2c, over: "eye" },
   511: { hue: 0x3fe08a, shell: "vay" },
-  515: { hue: 0xff4a24, dragon: 1 },
+  515: { hue: 0xff4a14, dragon: 1, blaze: 0.8 },
   // Phi Lao
-  603: { hue: 0x5fe8d8, gust: 1 },
+  603: { hue: 0x5fe8d8, aura: "gio", paint: 1 },
   608: { hue: 0xffcf4a, over: "star" },
   611: { hue: 0xb8fff0, wings: 1 },
-  613: { hue: 0x8fdcff, ring: ["snow", 4, 1.2] },
-  615: { hue: 0x9affea, heels: 1 },
+  613: { hue: 0x5cb8ff, orbit: [["bang", 4]], aura: "tuyet" },
+  615: { hue: 0x9affea, heels: 1, aura: "gio", much: 0.6 },
   617: { hue: 0xd89a58, paint: 1 },
   // Kỹ Sư Cơ Khí
   700: { hue: 0xffc070, ring: ["shield", 3, 0.9] },
   702: { hue: 0xffd070, bands: 2 },
   704: { hue: 0xff9a2c, over: "rise" },
-  705: { hue: 0xffc84a, over: "gear" },
+  705: { hue: 0xffc84a, over: "gear", aura: "set", much: 0.5 },
   707: { hue: 0xc0d0e0, ring: ["hex", 5, 1] },
-  709: { hue: 0x4aa8ff, shell: 1, ring: ["bolt", 2, 1.3] },
-  711: { hue: 0x7ac0ff, bands: 3 },
-  712: { hue: 0x50b0ff, paint: 1 },
+  709: { hue: 0x4aa8ff, shell: 1, orbit: [["set", 3]], y: 1.3 },
+  711: { hue: 0x7ac0ff, bands: 3, aura: "gio", much: 0.5 },
+  712: { hue: 0x50b0ff, paint: 1, aura: "set", much: 0.7 },
   713: { hue: 0xffb060, paint: 1 },
-  715: { hue: 0xffe04a, gust: 1 },
-  717: { hue: 0x5ab0ff, over: "bolt", mote: 1 },
+  715: { hue: 0xffd83a, aura: ["gio", "set"], paint: 1, much: 0.8 },
+  717: { hue: 0x5ab0ff, over: "bolt", aura: "set" },
 };
 export const worn = Object.keys(WEAR).map(Number);
 const glowing = (extra) =>
@@ -447,26 +455,45 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
       turned = new T.Group(),
       looks = [],
       steps = [],
-      { hue } = def,
-      light = new T.Color(hue).lerp(new T.Color(0xffffff), 0.45);
+      { hue } = def;
     // Vật liệu riêng từng phép để mờ dần độc lập; full là độ đậm lúc đầy
     const look = (m, full = 1) => {
       m.userData.full = full;
       looks.push(m);
       return m;
     };
-    const solid = () =>
-      look(
-        new T.MeshStandardMaterial({
-          color: hue,
-          emissive: hue,
-          emissiveIntensity: 0.55,
-          roughness: 0.22,
-          metalness: 0.25,
-          transparent: true,
-          fog: false,
-        }),
-      );
+    // Vật liệu nguyên tố có độ hiện riêng (show); drift kéo hạt lại phía sau khi người chạy
+    const lit = [],
+      element = (o) => {
+        const { uniforms } = o.material;
+        lit.push(uniforms);
+        looks.push({
+          dispose() {
+            o.material.dispose();
+            if (o.count) o.geometry.dispose();
+          },
+          userData: {},
+        });
+        return o;
+      },
+      gather = (list) => {
+        for (const o of list) {
+          root.add(element(o));
+          if (o.count)
+            steps.push((t, pop, at, dt, where) => {
+              // Máy yếu vẽ nửa số hạt
+              o.geometry.instanceCount = where
+                ? o.count
+                : Math.ceil(o.count / 2);
+            });
+        }
+      };
+    steps.push((t, pop, at, dt, where, show) => {
+      for (const u of lit) {
+        u.show.value = show;
+        u.drift?.value.copy(at.drift);
+      }
+    });
     const glow = (size, full, parent, y = 0) => {
       const o = new T.Sprite(
         look(
@@ -486,101 +513,131 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
       return o;
     };
     if (def.over) {
+      // Hình bằng ánh sáng mềm: gợn theo gió, thở nhẹ, ngọn tan thành khói
       const g = new T.Group(),
-        m = solid(),
-        big = def.tall ? 0.525 : 0.62;
-      if (def.pair)
-        for (const s of [-1, 1]) {
-          const o = new T.Mesh(form(def.over), m);
-          o.scale.set(s, 1, 1);
-          o.rotation.z = s * -0.62;
-          o.position.z = s * 0.06;
+        heart = def.over === "heart",
+        big = def.tall ? 0.6 : 0.66,
+        kind = def.blaze ? "lua" : "sang",
+        marks = (def.pair ? [-1, 1] : [1]).map((flip) => {
+          const o = element(sigil(outline(def.over), hue, { flip, kind }));
           g.add(o);
-        }
-      else g.add(new T.Mesh(form(def.over), m));
-      if (def.over === "eye") {
-        const o = new T.Mesh(form("orb"), solid());
-        o.scale.setScalar(0.42);
-        g.add(o);
-      }
-      glow(3, 0.55, g);
-      // Hai vòng sáng loang ra theo nhịp đập
-      const waves =
-        def.over === "heart"
-          ? [0, 0.5].map((lag) => {
-              const o = new T.Mesh(
-                form("heart"),
-                look(glowing({ color: hue }), 0),
-              );
-              g.add(o);
-              return [o, lag];
-            })
-          : [];
+          return [o.material.uniforms, def.pair ? flip * -0.62 : 0];
+        });
+      glow(2.2, 0.12, g);
       root.add(g);
-      g.userData.over = true;
       steps.push((t, pop, at) => {
-        const beat =
-          def.over === "heart"
-            ? 1 +
-              0.16 * Math.max(0, Math.sin(t * 5.2)) ** 6 +
-              0.1 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 8
-            : 1;
+        const beat = heart
+          ? 1 +
+            0.16 * Math.max(0, Math.sin(t * 5.2)) ** 6 +
+            0.1 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 8
+          : 1 + 0.035 * Math.sin(t * 2.3 + key);
         g.position.set(
-          at.x,
+          at.x + Math.sin(t * 0.9 + key) * 0.04,
           (def.tall ? 4.7 : 3.1 + at.lift) + Math.sin(t * 1.8 + key) * 0.08,
           0,
         );
         g.scale.setScalar(big * pop * beat);
-        if (def.over === "gear") g.rotation.z = t * 1.3;
-        // Lắc qua lại chứ không quay hẳn, để lúc nào cũng nhận ra hình
-        else g.rotation.y = Math.sin(t * 1.4 + key) * 0.55;
-        for (const [o, lag] of waves) {
-          const k = (t * 0.83 + lag) % 1;
-          o.scale.set(1 + k * 0.9, 1 + k * 0.9, 0.2);
-          o.material.userData.full = 0.5 * (1 - k) ** 2;
+        for (const [u, lean] of marks) {
+          u.turn.value =
+            def.over === "gear"
+              ? t * 0.9
+              : lean + Math.sin(t * 1.3 + key) * 0.07;
+          // Vòng sáng loang ra theo nhịp đập
+          if (heart) u.wave.value = (t * 0.83) % 1;
         }
       });
     }
     if (def.ring) {
       const [name, n, y] = def.ring,
-        g = new T.Group(),
-        m = solid(),
-        small =
-          {
-            orb: def.small ? 0.28 : 0.4,
-            plume: 0.5,
-            leaf: 0.34,
-            bolt: 0.45,
-            gemstone: 0.5,
-          }[name] || 0.55;
-      for (let i = 0; i < n; i++) {
-        const o = new T.Mesh(form(name), m);
-        if (i < 4) glow(1.7, 0.4, o);
-        g.add(o);
-      }
-      root.add(g);
-      const p = new T.Vector3();
-      steps.push((t, pop, at, dt, where) => {
-        g.children.forEach((o, i) => {
+        small = { plume: 0.62, gemstone: 0.55 }[name] || 0.55,
+        hollow = name === "hex" ? 0.6 : name === "shield" ? 0.35 : 0;
+      // Vệt sáng kéo sau mỗi hình
+      gather(orbiters("sang", { hue, lanes: n, y, big: 0.45 }));
+      const marks = Array.from({ length: n }, () => {
+        const o = element(sigil(outline(name), hue, { hollow }));
+        root.add(o);
+        return o;
+      });
+      steps.push((now, pop) => {
+        // Cùng đồng hồ với hạt để vệt sáng dính đúng sau hình
+        const t = clock.value;
+        marks.forEach((o, i) => {
           const a = (i / n) * TAU + t * 1.5,
-            r = 1.05 + 0.08 * Math.sin(t * 2 + i);
+            r = 1.05 + 0.08 * Math.sin(t * 2 + i),
+            { turn, thin } = o.material.uniforms;
           o.position.set(
             Math.sin(a) * r,
             y + Math.sin(t * 2.2 + i * 2) * 0.16,
             Math.cos(a) * r,
           );
-          o.rotation.y = a;
-          if (name === "plume" || name === "leaf")
-            o.rotation.z = 0.5 + Math.sin(t * 3 + i) * 0.4;
-          if (name === "snow") o.rotation.z = t + i;
-          o.scale.setScalar(small * pop);
-          if (def.trail && where && Math.random() < dt * 26) {
-            p.copy(o.position).add(where);
-            grain(p.x, p.y, p.z, 0, 0.2, 0, hue, 0.34, 0.6, 0, 0, 0);
-          }
+          // Tới hai bên thì hẹp lại như đang xoay, nhưng không mỏng thành vạch
+          thin.value = 0.5 + 0.5 * Math.abs(Math.cos(a));
+          turn.value =
+            name === "plume"
+              ? 0.5 + Math.sin(t * 3 + i) * 0.4
+              : Math.sin(t * 1.6 + i * 2) * 0.12;
+          o.scale.setScalar(small * pop * (1 + 0.04 * Math.sin(t * 2.6 + i)));
         });
       });
     }
+    if (def.orbit) {
+      const total = def.orbit.reduce((sum, [, n]) => sum + n, 0),
+        { y = 1.2, radius = 1.05, big = 1 } = def;
+      let first = 0;
+      for (const [kind, lanes, own = hue] of def.orbit) {
+        const from = first;
+        first += lanes;
+        gather(
+          orbiters(kind, {
+            hue: own,
+            lanes,
+            first: from,
+            of: total,
+            radius,
+            y,
+            big,
+          }),
+        );
+        if (kind !== "bang") continue;
+        // Mỗi tâm băng là một cụm ba tinh thể
+        const m = element({ material: gem(own) }).material,
+          g = new T.Group();
+        for (let i = 0; i < lanes; i++) {
+          const o = new T.Group();
+          for (const [x, z, tilt, tall] of [
+            [0, 0, 0.1, 1],
+            [0.1, 0.05, -0.5, 0.62],
+            [-0.09, -0.06, 0.6, 0.55],
+          ]) {
+            const c = new T.Mesh(form("shard"), m);
+            c.position.set(x, 0, z);
+            c.rotation.z = tilt;
+            c.scale.setScalar(0.62 * tall * big);
+            o.add(c);
+          }
+          g.add(o);
+        }
+        root.add(g);
+        steps.push((now, pop) => {
+          const t = clock.value;
+          g.children.forEach((o, i) => {
+            const lane = from + i,
+              a = (lane / total) * TAU + t * 1.5,
+              r = radius + 0.08 * Math.sin(t * 2 + lane);
+            o.position.set(
+              Math.sin(a) * r,
+              y + Math.sin(t * 2.2 + lane * 2) * 0.16,
+              Math.cos(a) * r,
+            );
+            o.rotation.set(0.25, t * 1.7 + lane, 0.2);
+            o.scale.setScalar(pop);
+          });
+        });
+      }
+    }
+    if (def.aura)
+      for (const kind of [].concat(def.aura))
+        gather(aura(kind, hue, def.much || 1));
     if (def.shell) {
       const o = bubble(def.shell === "vay");
       o.position.y = 1.05;
@@ -593,21 +650,20 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
       looks.push({ dispose: () => o.material.dispose(), userData: {} });
     }
     if (def.halo) {
-      const o = new T.Mesh(
-        halo,
-        look(glowing({ color: light.getHex(), side: T.FrontSide })),
-      );
-      const shine = glow(1.9, 0.6, o);
-      shine.scale.y = 0.8;
+      const o = element(nimbus(hue));
       root.add(o);
+      // Ba đốm sáng kéo đuôi chạy theo vòng
+      gather(
+        orbiters("sang", { hue, lanes: 3, radius: 0.44, y: 2.5, big: 0.42 }),
+      );
       steps.push((t, pop) => {
-        o.position.y = 2.42 + Math.sin(t * 2) * 0.05;
-        o.rotation.set(Math.sin(t * 1.1) * 0.12, 0, Math.cos(t * 1.3) * 0.12);
+        o.position.y = 2.5 + Math.sin(t * 2) * 0.04;
+        o.rotation.set(Math.sin(t * 1.1) * 0.1, 0, Math.cos(t * 1.3) * 0.1);
         o.scale.setScalar(pop);
       });
     }
     if (def.wings) {
-      const m = look(hot(glowing({ color: hue, vertexColors: true })), 0.92);
+      const m = element({ material: plumage(hue) }).material;
       const pair = [-1, 1].map((s) => {
         const o = new T.Group(),
           leaf = new T.Mesh(wing, m);
@@ -639,55 +695,37 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
           m.userData.full = Math.sin(k * Math.PI);
         });
       }
-    if (def.gust)
-      for (let i = 0; i < 3; i++) {
-        const m = look(hot(glowing({ map: maps.wave, color: hue })), 0.75),
-          o = new T.Mesh(plane, m);
-        root.add(o);
-        steps.push((t, pop) => {
-          o.position.y = 0.45 + i * 0.55;
-          o.rotation.set(
-            Math.sin(t * 1.3 + i * 2) * 0.32,
-            -t * (5 + i),
-            Math.cos(t * 1.1 + i * 2) * 0.32,
-          );
-          o.scale.setScalar((1.15 - i * 0.14) * pop);
-        });
-      }
     if (def.blaze) {
-      // Lửa bốc quanh người: các tấm ảnh tia đứng, quay chậm
-      const m = look(
-        hot(glowing({ map: maps.shaft, color: hue })),
-        0.62 * def.blaze,
-      );
-      for (const [r, spin, tall] of [
-        [0.85, 1.4, 2.3],
-        [0.62, -2, 2.9],
-      ]) {
-        const o = new T.Mesh(sleeve, m);
-        root.add(o);
-        steps.push((t, pop) => {
-          o.rotation.y = t * spin;
-          o.scale.set(
-            r * pop,
-            tall * (0.85 + 0.15 * Math.sin(t * 9 + spin)) * def.blaze ** 0.5,
-            r * pop,
-          );
-        });
-      }
+      // Vòng lửa thấp dưới chân: một màn lửa liền ngang mắt cá, lưỡi lửa nhỏ liếm quanh
+      gather(aura("lua", hue, def.blaze));
+      const m = veil("lua"),
+        o = new T.Mesh(sleeve, m);
+      m.color.set(hue);
+      looks.push({ dispose: () => m.dispose(), userData: {} });
+      root.add(o);
+      steps.push((t, pop, at, dt, where, show) => {
+        m.fade(0.7 * show);
+        o.rotation.y = t * 0.4;
+        o.scale.set(pop, 0.55, pop);
+      });
     }
     if (def.dragon) {
+      // Rồng lửa: thân cháy sáng, thêm một lớp lửa mỏng bao ngoài
       const { body, head, end, gaze } = dragon(),
-        m = solid(),
+        skin = (o) => element({ material: wyrm(hue, o) }).material,
+        flesh = skin({ sway: 0 }),
         g = new T.Group(),
         face = new T.Group();
-      m.emissiveIntensity = 0.8;
-      m.side = T.DoubleSide;
-      g.add(new T.Mesh(body, m), face);
-      for (const h of head) face.add(new T.Mesh(h, m));
+      g.add(
+        new T.Mesh(body, skin()),
+        new T.Mesh(body, skin({ swell: 0.09 })),
+        face,
+      );
+      for (const h of head) face.add(new T.Mesh(h, flesh));
       face.position.copy(end);
       face.lookAt(gaze);
-      glow(1.6, 0.6, face);
+      face.scale.setScalar(1.3);
+      glow(1.1, 0.25, face);
       root.add(g);
       steps.push((t, pop, at, dt, where) => {
         g.rotation.y = -t * 1.25;
@@ -712,7 +750,7 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
     }
     if (def.heels) {
       // Đôi cánh nhỏ ở gót chân
-      const m = look(hot(glowing({ color: hue, vertexColors: true })));
+      const m = element({ material: plumage(hue) }).material;
       const pair = [-1, 1].map((s) => {
         const o = new T.Group(),
           leaf = new T.Mesh(wing, m);
@@ -729,7 +767,7 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
         }
       });
     }
-    if (def.paint || def.gust || def.heels) {
+    if (def.paint || def.heels) {
       const m = look(glowing({ map: runeMap, color: hue }), 0.75),
         o = new T.Mesh(plane, m);
       o.position.y = 0.13;
@@ -764,7 +802,9 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
   // Gắn vào một nhân vật; trả hàm cập nhật mỗi khung hình
   function attach(hero) {
     const still = new T.Group(),
-      own = new Map();
+      own = new Map(),
+      drift = new T.Vector3(),
+      was = hero.position.clone();
     hero.add(still);
     const drop = (b) => {
       still.remove(b.root);
@@ -798,9 +838,14 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
         else if (left !== b.left) b.end = t + left;
         b.left = left;
       }
-      if (!own.size) return;
+      if (!own.size) return void was.copy(hero.position);
+      // Vận tốc của người, làm mượt; nhảy xa là dịch chuyển nên bỏ qua
+      const pace = was.sub(hero.position).negate();
+      if (step > 0 && pace.length() < 2)
+        drift.lerp(pace.multiplyScalar(0.4 / step), Math.min(1, step * 8));
+      was.copy(hero.position);
       // Hướng theo màn hình, không xoay theo nhân vật
-      still.rotation.y = -hero.rotation.y;
+      still.rotation.y = eye.turn - hero.rotation.y;
       const overs = [...own.values()].filter((b) => b.def.over && !b.def.tall),
         where = plain ? null : hero.position;
       for (const b of own.values()) {
@@ -829,6 +874,7 @@ export function createBuffs({ grain, glowMap, runeMap, flash }) {
           at = {
             x: i < 0 ? 0 : (i - (overs.length - 1) / 2) * 0.95,
             lift: 0,
+            drift,
           };
         for (const s of b.steps)
           s(t, Math.max(0.01, pop), at, step, where, b.show);
@@ -846,7 +892,7 @@ function bandGeo() {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), 0.5);
   return belt;
 }
-const sleeve = new T.CylinderGeometry(1.05, 0.8, 1, 24, 1, true).translate(
+const sleeve = new T.CylinderGeometry(1.02, 0.94, 1, 32, 1, true).translate(
   0,
   0.5,
   0,
