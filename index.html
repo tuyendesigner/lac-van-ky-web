@@ -1,0 +1,3665 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Lạc Vân Ký · Online</title>
+  <link rel="icon" type="image/png" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0a222c" />
+  <style>
+    /* Khung chơi: kích thước và hướng do view trong trang đặt, xem đoạn script ngay dưới */
+    :root {
+      --vw: 1vw;
+      --vh: 1dvh;
+      --turn: 0deg;
+      --safe: env(safe-area-inset-bottom);
+    }
+    body {
+      background-attachment: fixed;
+    }
+    #stage {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: calc(100 * var(--vw));
+      height: calc(100 * var(--vh));
+      overflow: hidden;
+      transform: rotate(var(--turn));
+    }
+    dialog#bag,
+    dialog#options {
+      position: fixed;
+      inset: auto;
+      left: 50%;
+      top: 50%;
+      margin: 0;
+      max-width: none;
+      transform: translate(-50%, -50%) rotate(var(--turn));
+    }
+    body {
+      margin: 0;
+      min-height: calc(100 * var(--vh));
+      background: #153b46;
+      color: #fff8df;
+      font: 16px system-ui;
+      overflow: hidden;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+    }
+    section,
+    aside,
+    footer {
+      background: #0a222cf2;
+      border: 1px solid #edc18260;
+      border-radius: 18px;
+      box-shadow: 0 16px 50px #07122055;
+      padding: 24px;
+      position: absolute;
+    }
+    section {
+      top: 50%;
+      left: 6%;
+      transform: translateY(-50%);
+      width: min(360px, calc(74 * var(--vw)));
+      max-height: calc(85 * var(--vh));
+      overflow: auto;
+      padding: 32px;
+    }
+    h1 {
+      font: bold 54px Georgia;
+      margin: 10px 0;
+      color: #ffde9c;
+    }
+    small {
+      letter-spacing: 3px;
+      color: #78e0cb;
+      font-weight: bold;
+    }
+    p {
+      line-height: 1.55;
+      color: #c4d6d9;
+    }
+    input,
+    button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px;
+      border: 1px solid #ffffff30;
+      background: #ffffff08;
+      color: inherit;
+      border-radius: 9px;
+      margin: 4px 0;
+      font: inherit;
+      text-align: left;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    .active {
+      border-color: #7ee2c8;
+      background: #36776e55;
+    }
+    button b {
+      display: inline-block;
+      width: 42%;
+    }
+    #go {
+      background: #ffd28a;
+      color: #132b31;
+      text-align: center;
+      font-weight: 800;
+      margin-top: 16px;
+    }
+    aside,
+    footer {
+      padding: 14px 20px;
+      line-height: 1.65;
+      white-space: pre-line;
+      pointer-events: none;
+    }
+    aside {
+      top: 18px;
+      left: 18px;
+    }
+    footer {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(85 * var(--vw));
+      text-align: center;
+    }
+    body {
+      background:
+        radial-gradient(
+          ellipse 37% 70% at 68% 43%,
+          #296276,
+          #0a2639 62%,
+          #050f1d
+        ),
+        #061222;
+    }
+    canvas {
+      touch-action: none;
+    }
+    section {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      width: min(calc(32 * var(--vw)), 370px);
+      padding: 16px;
+    }
+    h1 {
+      font-size: clamp(36px, calc(4.5 * var(--vw)), 66px);
+      font-weight: normal;
+      color: #ffe2a5;
+    }
+    small {
+      color: #e1b678;
+    }
+    button,
+    input {
+      border-radius: 4px;
+    }
+    button.active {
+      background: linear-gradient(90deg, #99693055, #6a553222);
+      border-color: #e7c183;
+      color: #ffdc92;
+    }
+    #go {
+      background: linear-gradient(120deg, #ffe8ae, #d59b54);
+    }
+    #hint {
+      position: absolute;
+      bottom: 2%;
+      background: #061423db;
+      padding: 7px 18px;
+      border-radius: 20px;
+      left: 67.7%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      color: #d5e5ed;
+      pointer-events: none;
+      letter-spacing: 2px;
+    }
+    #hint[hidden],
+    #menu[hidden] + #hint {
+      display: none;
+    }
+
+    :where(html.narrow) section {
+      left: 1%;
+      width: calc(35 * var(--vw));
+      padding: 6px;
+      font-size: 13px;
+    }
+    :where(html.narrow) button b {
+      width: 100%;
+    }
+    :where(html.narrow) button,
+    :where(html.narrow) input {
+      padding: 7px;
+    }
+    :where(html.narrow) #menu p {
+      display: none;
+    }
+
+    #controls {
+      display: none;
+    }
+
+    :where(html.touch) #controls:not([hidden]) {
+      display: block;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    :where(html.touch) #controls > * {
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;
+      touch-action: none;
+      position: absolute;
+      border-radius: 50%;
+      box-sizing: border-box;
+      box-shadow:
+        0 4px 18px #06142366,
+        inset 0 0 0 4px #081b2855;
+    }
+    :where(html.touch) #stick {
+      bottom: calc(22px + var(--safe));
+      left: 20px;
+      width: 116px;
+      height: 116px;
+      background: radial-gradient(circle, #0b263a99 42%, #0a2534bb 43%);
+      border: 2px solid #e8faff99;
+      display: grid;
+      place-items: center;
+    }
+    :where(html.touch) #stick i {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 40% 30%, #aceee2, #307278);
+      border: 2px solid #d9fff1;
+      pointer-events: none;
+    }
+    :where(html.touch) #controls button {
+      display: grid;
+      place-content: center;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+      line-height: 1.2;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    :where(html.touch) #attack {
+      right: 18px;
+      bottom: calc(20px + var(--safe));
+    }
+    :where(html.touch) #wave {
+      right: 112px;
+      bottom: calc(92px + var(--safe));
+      width: 78px;
+      height: 78px;
+      background: #0b4255ed;
+      color: #bafff8;
+      border: 2px solid #7ae4db;
+    }
+    :where(html.touch) #controls button.held {
+      transform: scale(0.92);
+      filter: brightness(1.24);
+    }
+    :where(html.touch) #wave.cooling {
+      background: #182f40;
+      border-color: #99b7c2;
+    }
+    :where(html.touch) #cooldown {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    :where(html.touch) #help:not(.notice) {
+      display: none;
+    }
+    :where(html.touch) #help {
+      bottom: calc(182px + var(--safe));
+      font-size: 13px;
+      padding: 6px 12px;
+    }
+    :where(html.touch) aside {
+      top: 8px;
+      padding: 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.42;
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+
+    :where(html.tall) body {
+      background: radial-gradient(ellipse 65% 40% at 50% 36%, #285c70, #061423);
+    }
+    :where(html.tall) #menu:not([hidden]) {
+      display: contents;
+    }
+    :where(html.tall) #menu small,
+    :where(html.tall) h1,
+    :where(html.tall) #hint {
+      position: fixed;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      margin: 0;
+      pointer-events: none;
+    }
+    :where(html.tall) #menu small {
+      top: calc(2 * var(--vh));
+      font-size: 11px;
+    }
+    :where(html.tall) h1 {
+      top: calc(calc(2 * var(--vh)) + 18px);
+      font-size: min(calc(6.6 * var(--vw)), 40px);
+    }
+    :where(html.tall) #hint {
+      bottom: calc(212px + var(--safe));
+      transform: none;
+      box-sizing: border-box;
+      background: none;
+      font-size: 12px;
+      letter-spacing: 1px;
+    }
+    :where(html.tall) #choices {
+      position: fixed;
+      bottom: calc(12px + var(--safe));
+      left: 4%;
+      width: 92%;
+      display: grid;
+      gap: 9px;
+    }
+    :where(html.tall) #choices button,
+    :where(html.tall) #nick,
+    :where(html.tall) #go {
+      margin: 0;
+      text-align: center;
+      min-height: 44px;
+      border-radius: 9px;
+    }
+    :where(html.tall) #nick {
+      font-size: 16px;
+      background: #0d2335;
+    }
+    :where(html.tall) #roles {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    :where(html.tall) #roles button {
+      font-size: 11px;
+      padding: 10px 2px;
+      line-height: 1.55;
+    }
+    :where(html.tall) #roles b {
+      font-size: 14px;
+      display: block;
+      color: #ffdf9c;
+    }
+    :where(html.tall) #go {
+      font-size: 16px;
+    }
+
+    :where(html.squat) #menu {
+      max-height: calc(94 * var(--vh));
+      padding: 2px;
+      font-size: 12px;
+    }
+    :where(html.squat) #menu h1 {
+      font-size: 22px;
+      margin: 2px 0;
+    }
+    :where(html.squat) #menu p,
+    :where(html.squat) #menu small {
+      display: none;
+    }
+    :where(html.squat) #roles button,
+    :where(html.squat) #go,
+    :where(html.squat) #nick {
+      padding: 6px;
+      margin: 2px 0;
+    }
+    :where(html.squat) #roles b {
+      width: 45%;
+    }
+
+    #perf {
+      position: fixed;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #eddfc5;
+      background: #081216dc;
+      padding: 3px 9px;
+      font: 11px monospace;
+      pointer-events: none;
+      white-space: nowrap;
+      border-radius: 5px;
+    }
+
+    :where(html.desk) #perf {
+      bottom: 10px;
+      left: 10px;
+      transform: none;
+    }
+
+    #toast,
+    #talk,
+    #dialog {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      box-sizing: border-box;
+      margin: 0;
+      border: 1px solid #edc182aa;
+      background: #0a1c27f5;
+    }
+    #mini {
+      position: fixed;
+      top: 142px;
+      left: 18px;
+      width: 132px;
+      height: 132px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 2px solid #c69a59;
+      border-radius: 14px;
+      background: #1a2c38;
+      touch-action: manipulation;
+    }
+    #mini[hidden],
+    #world[hidden] {
+      display: none;
+    }
+    #mini canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    #world {
+      position: fixed;
+      inset: 0;
+      margin: auto;
+      width: min(680px, calc(96 * var(--vw)));
+      height: min(560px, calc(82 * var(--vh)));
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      border: 1px solid #edc182aa;
+      border-radius: 16px;
+      background: #0a1c27fa;
+      z-index: 6;
+    }
+    #world header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #ffdc92;
+      font-weight: 700;
+    }
+    #shut {
+      width: auto;
+      min-height: 44px;
+      margin: 0;
+      padding: 8px 18px;
+    }
+    #sheet {
+      position: relative;
+      flex: 1;
+      margin: 0 30px;
+    }
+    #links {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #links line {
+      stroke: #d9a65a;
+      stroke-width: 2.5;
+      vector-effect: non-scaling-stroke;
+      opacity: 0.7;
+    }
+    #way {
+      fill: none;
+      stroke: #ffe27a;
+      stroke-width: 5;
+      stroke-dasharray: 10 7;
+      vector-effect: non-scaling-stroke;
+      animation: way 0.7s linear infinite;
+    }
+    @keyframes way {
+      to {
+        stroke-dashoffset: -17;
+      }
+    }
+    #youAre {
+      position: absolute;
+      width: 20px;
+      height: 22px;
+      fill: #fff;
+      stroke: #0b1118;
+      stroke-width: 2;
+      pointer-events: none;
+    }
+    #areaBox {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      text-align: center;
+    }
+    #areaBox[hidden],
+    #sheet[hidden],
+    #mapTabs[hidden] {
+      display: none;
+    }
+    #areaBox strong {
+      color: #fff4d8;
+      font-size: 14px;
+    }
+    #areaBox small {
+      position: static;
+      margin: 0;
+      letter-spacing: 0;
+      color: #bcd3dc;
+      font-size: 12px;
+    }
+    #area {
+      position: static;
+      z-index: auto;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      border-radius: 12px;
+      background: #1a2c38;
+      touch-action: manipulation;
+    }
+    #mapTabs {
+      display: flex;
+      gap: 6px;
+      margin: 0;
+    }
+    #mapTabs button {
+      width: auto;
+      min-height: 44px;
+      margin: 0;
+      padding: 6px 12px;
+      font-size: 13px;
+      background: #203d49;
+      color: #dfe8e2;
+    }
+    #mapTabs button[aria-pressed="true"] {
+      background: #edc481;
+      color: #142634;
+    }
+    #places button {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 104px;
+      min-height: 56px;
+      margin: 0;
+      padding: 5px 4px;
+      border: 2px solid var(--hue);
+      border-radius: 14px;
+      background: #14303d;
+      text-align: center;
+      line-height: 1.2;
+      touch-action: manipulation;
+    }
+    #places button.wide {
+      background: #1d3a49;
+      border-width: 3px;
+    }
+    #places button.here {
+      background: #7a5a1e;
+      box-shadow: 0 0 0 3px #fff8;
+    }
+    #places button:disabled {
+      opacity: 1;
+      background: #112531;
+      border-color: #718994;
+      border-style: dashed;
+    }
+    #places strong {
+      display: block;
+      color: #fff4d8;
+      font-size: 13px;
+    }
+    #places span {
+      position: static;
+      display: block;
+      margin: 2px 0 0;
+      color: #bcd3dc;
+      font-size: 11px;
+      letter-spacing: 0;
+    }
+
+    :where(html.narrow) #sheet {
+      margin: 0 22px;
+    }
+    :where(html.narrow) #places button {
+      width: 68px;
+      padding: 5px 1px;
+    }
+    :where(html.narrow) #places button.solo {
+      width: min(116px, 34%);
+    }
+    :where(html.narrow) #places strong {
+      font-size: 12px;
+    }
+
+    :where(html.flat) #world {
+      height: calc(96 * var(--vh));
+      padding: 6px 12px;
+    }
+    :where(html.flat) #places button {
+      min-height: 44px;
+      padding: 3px;
+    }
+
+    #toast[hidden],
+    #talk[hidden],
+    #dialog[hidden] {
+      display: none;
+    }
+    #toast {
+      top: 296px;
+      width: max-content;
+      max-width: calc(86 * var(--vw));
+      padding: 10px 18px;
+      border-radius: 12px;
+      color: #ffdc92;
+      text-align: center;
+      pointer-events: none;
+    }
+    #talk {
+      bottom: 92px;
+      width: max-content;
+      min-height: 46px;
+      padding: 10px 22px;
+      border-radius: 23px;
+      color: #ffdc92;
+      font-weight: 700;
+      touch-action: manipulation;
+    }
+    #dialog {
+      bottom: 84px;
+      width: min(520px, calc(94 * var(--vw)));
+      padding: 14px 16px;
+      border-radius: 14px;
+      line-height: 1.5;
+    }
+    #speaker {
+      color: #ffd28a;
+      font-weight: 700;
+    }
+    #speech {
+      display: block;
+      margin: 6px 0 10px;
+      color: #f4ead2;
+      min-height: 3em;
+    }
+    #dialog div {
+      display: flex;
+      gap: 8px;
+    }
+    #dialog button {
+      margin: 0;
+      min-height: 44px;
+      padding: 8px;
+      text-align: center;
+      touch-action: manipulation;
+    }
+    #next {
+      background: linear-gradient(120deg, #ffe8ae, #d59b54);
+      color: #1c1a14;
+      font-weight: 700;
+    }
+
+    :where(html.touch) #talk,
+    :where(html.touch) #dialog {
+      bottom: calc(184px + var(--safe));
+    }
+
+    :where(html.flat) #talk,
+    :where(html.flat) #dialog {
+      bottom: 26px;
+      max-width: calc(calc(100 * var(--vw)) - 390px);
+    }
+    :where(html.flat) #toast {
+      top: 60px;
+    }
+
+    #stats {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    #bag {
+      box-sizing: border-box;
+      width: min(calc(92 * var(--vw)), 380px);
+      max-height: calc(90 * var(--vh));
+      padding: 20px;
+      background: linear-gradient(145deg, #183642, #091923);
+      border: 1px solid #be965d;
+      border-radius: 18px;
+      color: #fff0cc;
+    }
+    #bag::backdrop {
+      background: #020c16ab;
+    }
+    #bag h2 {
+      margin: 0;
+      color: #ffda94;
+      font-family: Georgia, serif;
+    }
+    #journal {
+      white-space: pre-line;
+      line-height: 1.55;
+      color: #b7e6da;
+    }
+    #bag button,
+    #refine,
+    #service {
+      font-size: 14px;
+      width: 100%;
+      min-height: 44px;
+      text-align: center;
+      border: 1px solid #937444;
+      background: #213e46;
+      color: #ffe0a0;
+      touch-action: manipulation;
+    }
+    #bag button:disabled {
+      opacity: 0.6;
+    }
+    #packClose#packClose {
+      background: #edc481;
+      color: #142634;
+    }
+    #bagNote,
+    #receipt {
+      display: block;
+      color: #ffc978;
+      font-size: 14px;
+    }
+    #refine,
+    #service {
+      margin: 0 0 8px;
+    }
+    #receipt:not(:empty) {
+      margin-bottom: 8px;
+    }
+    #dialog {
+      max-height: calc(calc(100 * var(--vh)) - 230px);
+      overflow: auto;
+    }
+
+    :where(html.flat) #dialog {
+      max-height: calc(85 * var(--vh));
+    }
+
+    /* ---------- HP, MP, STM, thanh vật phẩm, tự đánh ---------- */
+    #stats {
+      white-space: normal;
+    }
+    #vitals {
+      position: fixed;
+      z-index: 1;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%);
+      width: min(400px, calc(60 * var(--vw)));
+      display: grid;
+      gap: 3px;
+      pointer-events: none;
+    }
+    #vitals[hidden],
+    #belt[hidden],
+    #auto[hidden],
+    #satchel[hidden],
+    #fallen[hidden] {
+      display: none;
+    }
+    .bar {
+      position: relative;
+      height: 15px;
+      overflow: hidden;
+      border: 1px solid #c69a5999;
+      border-radius: 4px;
+      background: #0a141ce0;
+      font-size: 11px;
+      line-height: 15px;
+      color: #fff;
+      text-shadow: 0 1px 2px #000c;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar i {
+      position: absolute;
+      inset: 0;
+      transform-origin: left;
+      transition: transform 0.15s linear;
+    }
+    .bar.hp i {
+      background: linear-gradient(#ff7a62, #c4281f 55%, #8e1512);
+    }
+    .bar.mp i {
+      background: linear-gradient(#6fb2ff, #2462d8 55%, #153f96);
+    }
+    .bar.sp i {
+      background: linear-gradient(#8fe07a, #3a9a3c 55%, #21682a);
+    }
+    .bar b,
+    .bar span {
+      position: relative;
+    }
+    .bar b {
+      float: left;
+      padding-left: 6px;
+      font-weight: 700;
+    }
+    .bar span {
+      display: block;
+      text-align: center;
+      margin-right: 28px;
+    }
+    #vitals.low .bar.hp {
+      border-color: #ff6a52;
+      box-shadow: 0 0 9px #ff4a32;
+    }
+    #numbers[hidden] {
+      display: none;
+    }
+    #numbers {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    #numbers b {
+      position: absolute;
+      left: 0;
+      top: 0;
+      white-space: nowrap;
+      font:
+        800 19px system-ui,
+        sans-serif;
+      color: #fff;
+      -webkit-text-stroke: 3px #1a0f0a;
+      paint-order: stroke fill;
+      will-change: transform;
+    }
+    #numbers .magic {
+      color: #d9b8ff;
+    }
+    #numbers .crit {
+      font-size: 25px;
+      color: #ffd23f;
+    }
+    #numbers .magic.crit {
+      color: #f09bff;
+    }
+    #numbers .hurt {
+      color: #ff6a55;
+    }
+    #numbers .venom {
+      color: #a8f060;
+    }
+    #numbers .level {
+      font-size: 27px;
+      color: #ffe48f;
+    }
+    #numbers .loot {
+      font-size: 14px;
+      color: #e8e2d2;
+    }
+    #numbers .loot.r1 {
+      color: #83e07c;
+    }
+    #numbers .loot.r2 {
+      color: #8cc8ff;
+    }
+    #numbers .loot.r3 {
+      color: #cf97ff;
+    }
+    #numbers .loot.r4 {
+      color: #ff6a55;
+    }
+    #numbers .loot.r5 {
+      color: #ffd24d;
+    }
+    #belt {
+      position: fixed;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+    }
+    #belt button,
+    #auto,
+    #satchel {
+      margin: 0;
+      padding: 0;
+      border: 1px solid #c69a59;
+      background: #0b1c28e6;
+      color: #ffe2a5;
+      touch-action: manipulation;
+    }
+    #belt button {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+    }
+    #belt svg {
+      width: 23px;
+      height: 23px;
+      display: block;
+      margin: 5px auto 0;
+    }
+    #belt .hp {
+      color: #f0473a;
+    }
+    #belt .mp {
+      color: #4a90ff;
+    }
+    #belt .sp {
+      color: #58c25c;
+    }
+    #belt .empty svg {
+      opacity: 0.35;
+    }
+    #belt span {
+      position: absolute;
+      right: 4px;
+      bottom: 1px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 0 3px #000;
+    }
+    kbd {
+      font: 700 10px system-ui;
+      color: #b9c9c6;
+    }
+    #belt kbd {
+      position: absolute;
+      left: 4px;
+      top: 2px;
+    }
+    #auto,
+    #satchel {
+      position: fixed;
+      bottom: 34px;
+      width: 104px;
+      height: 46px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+    #rest kbd,
+    #auto kbd,
+    #satchel kbd {
+      margin-right: 6px;
+    }
+    #auto {
+      left: calc(50% - 194px);
+    }
+    #satchel {
+      left: calc(50% + 90px);
+    }
+    #auto.on {
+      border-color: #7ef0c8;
+      color: #0d2a24;
+      background: linear-gradient(#a8ffe0, #4fc79c);
+      box-shadow: 0 0 14px #5df0bb;
+    }
+    #auto.on kbd {
+      color: #0d2a24;
+    }
+    #wave small {
+      display: block;
+      margin: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: #8fc4ff;
+      letter-spacing: 0;
+    }
+    #wave.cooling small {
+      display: none;
+    }
+    #wave.dry {
+      filter: grayscale(0.8);
+    }
+    #fallen {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: grid;
+      align-content: end;
+      justify-items: center;
+      gap: 12px;
+      padding: 24px 24px calc(21 * var(--vh));
+      text-align: center;
+      background: radial-gradient(
+        ellipse at 50% 45%,
+        #2a060a22 20%,
+        #17040acc 85%
+      );
+      animation: fade 1.1s 0.5s both;
+    }
+    @keyframes fade {
+      from {
+        opacity: 0;
+      }
+    }
+    #fallen strong {
+      position: absolute;
+      top: calc(21 * var(--vh));
+      font:
+        400 clamp(30px, calc(8 * var(--vw)), 54px) Georgia,
+        serif;
+      color: #ff8d77;
+      text-shadow: 0 3px 16px #000;
+    }
+    #fallen p {
+      display: block;
+      margin: 0;
+      max-width: 34ch;
+      line-height: 1.5;
+      text-shadow: 0 1px 5px #000;
+    }
+    #rise {
+      width: auto;
+      min-height: 48px;
+      padding: 0 26px;
+      border: 1px solid #ffe2a5;
+      background: linear-gradient(#ffdd98, #d59137);
+      color: #241c12;
+      font-weight: 700;
+    }
+    #rise:disabled {
+      filter: grayscale(0.6);
+      opacity: 0.8;
+    }
+    #help:not(.notice) {
+      bottom: 150px;
+      font-size: 13px;
+      padding: 8px 14px;
+    }
+
+    :where(html.touch) #vitals {
+      left: 8px;
+      top: 79px;
+      bottom: auto;
+      transform: none;
+      width: min(330px, calc(53% - 12px));
+      gap: 2px;
+    }
+    :where(html.touch) .bar {
+      height: 13px;
+      line-height: 13px;
+    }
+    :where(html.touch) kbd {
+      display: none;
+    }
+    :where(html.touch) #belt {
+      left: calc(50% + 16px);
+      bottom: calc(26px + var(--safe));
+      gap: 3px;
+    }
+    :where(html.touch) #belt button {
+      width: 38px;
+      height: 40px;
+    }
+    :where(html.touch) #auto,
+    :where(html.touch) #satchel {
+      left: auto;
+      right: 27px;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      font-size: 12px;
+      line-height: 1.15;
+      bottom: calc(118px + var(--safe));
+    }
+    :where(html.touch) #satchel {
+      right: 33px;
+      width: 56px;
+      height: 40px;
+      border-radius: 20px;
+      bottom: calc(194px + var(--safe));
+    }
+
+    :where(html.flat) #vitals {
+      top: 8px;
+      left: min(346px, 42%);
+      width: 178px;
+    }
+    :where(html.flat) #fallen {
+      padding-bottom: calc(12 * var(--vh));
+    }
+    :where(html.flat) #fallen strong {
+      top: calc(12 * var(--vh));
+    }
+
+    /* ---------- Hành trang ---------- */
+    #bag {
+      width: min(430px, calc(calc(100 * var(--vw)) - 20px));
+      max-height: calc(calc(100 * var(--vh)) - 20px);
+      box-sizing: border-box;
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 16px;
+    }
+    #tabs[hidden],
+    #tabs [hidden],
+    #swap[hidden] {
+      display: none !important;
+    }
+    #tabs {
+      display: flex;
+      gap: 4px;
+      margin: 10px 0;
+    }
+    #bag #tabs button {
+      margin: 0;
+      padding: 0 4px;
+      font-size: 13px;
+      white-space: nowrap;
+      background: #12303a;
+      color: #b9d2cc;
+    }
+    #bag #tabs button[aria-selected="true"] {
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+    }
+    #worn {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 52px 1fr 52px;
+      grid-template-rows: repeat(5, auto);
+      grid-auto-flow: row;
+      gap: 8px 12px;
+      justify-content: center;
+      text-align: center;
+      font-size: 11px;
+      color: #a9c4c2;
+    }
+    #slot-helm,
+    #slot-armor,
+    #slot-gloves,
+    #slot-bracer,
+    #slot-boots {
+      grid-column: 1;
+    }
+    #slot-weapon,
+    #slot-shield,
+    #slot-ring,
+    #slot-amulet {
+      grid-column: 3;
+    }
+    #slot-helm,
+    #slot-weapon {
+      grid-row: 1;
+    }
+    #slot-armor,
+    #slot-shield {
+      grid-row: 2;
+    }
+    #slot-gloves,
+    #slot-ring {
+      grid-row: 3;
+    }
+    #slot-bracer,
+    #slot-amulet {
+      grid-row: 4;
+    }
+    #slot-boots {
+      grid-row: 5;
+    }
+    #worn span {
+      white-space: nowrap;
+    }
+    #bag .cell.taken {
+      opacity: 0.35;
+    }
+    #turnHint {
+      grid-column: 2;
+      grid-row: 1 / 6;
+      align-self: center;
+      justify-self: center;
+      z-index: 1;
+      transform: translateY(106px);
+      font-size: 11px;
+      color: #cfe6e4b0;
+      pointer-events: none;
+    }
+    #figure {
+      touch-action: none;
+      z-index: 0;
+      cursor: grab;
+      position: static;
+      box-sizing: border-box;
+      object-fit: contain;
+      grid-column: 2;
+      grid-row: 1 / 6;
+      width: 100%;
+      height: 240px;
+      align-self: center;
+      border-radius: 12px;
+      background: radial-gradient(ellipse at 50% 80%, #34606c, #0d222c 75%);
+    }
+    #bag .cell {
+      position: relative;
+      width: 100%;
+      min-height: 0;
+      aspect-ratio: 1;
+      margin: 0;
+      padding: 14%;
+      border: 1px solid #35505c;
+      border-radius: 8px;
+      background: #0c1f29;
+    }
+    #bag .cell.full {
+      border-color: var(--rare);
+      background: radial-gradient(circle, #24424e, #0c1f29);
+    }
+    .plate {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: url("./assets/trang-bi.webp") 0 0 / 1000% 2500%;
+    }
+    .plate.own {
+      background: url("./assets/vu-khi-goc.webp") 0 0 / 1000% 800%;
+    }
+    .origin {
+      width: 100%;
+      margin: 4px 0;
+      font-size: 12px;
+    }
+    .origin summary {
+      padding: 6px 0;
+      color: #e9c98a;
+      cursor: pointer;
+    }
+    .origin small {
+      display: block;
+      opacity: 0.75;
+    }
+    .origin dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3px 12px;
+      margin: 6px 0;
+    }
+    .origin dd {
+      margin: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #bag .cell:has(.plate) {
+      padding: 5%;
+    }
+    .cell svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .cell i {
+      position: absolute;
+      left: 3px;
+      top: 1px;
+      font: 700 9px system-ui;
+      color: #d8e4e0;
+    }
+    .cell.locked .plate,
+    .cell.locked svg {
+      opacity: 0.4;
+    }
+    .cell.better:after {
+      content: "▲";
+      position: absolute;
+      right: 4px;
+      top: 1px;
+      font-size: 11px;
+      color: #6df09a;
+    }
+    #bag .cell.chosen {
+      outline: 2px solid #ffe2a5;
+    }
+    #worn .cell {
+      width: 42px;
+      margin: 0 auto 2px;
+    }
+    #detail {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      min-height: 62px;
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 10px;
+      background: #0b1d27;
+      font-size: 13px;
+    }
+    #detail > :not(button) {
+      grid-column: 1 / 3;
+      margin: 0;
+    }
+    #detail p {
+      display: block;
+      color: #a9c4c2;
+      line-height: 1.45;
+    }
+    #detail small {
+      color: #a9c4c2;
+      letter-spacing: 0;
+    }
+    #detail ul {
+      padding-left: 18px;
+      line-height: 1.5;
+    }
+    #detail em {
+      font-style: normal;
+      font-size: 12px;
+    }
+    #detail .up {
+      color: #6df09a;
+    }
+    #detail .down {
+      color: #ff8d77;
+    }
+    .sack {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .sack b {
+      flex: 1;
+    }
+    #bag .sack button {
+      width: auto;
+      margin: 0 0 6px;
+      padding: 0 12px;
+      font-size: 13px;
+    }
+    #bag button:disabled {
+      opacity: 0.45;
+    }
+    #bag .cell:disabled {
+      opacity: 1;
+    }
+    #bag .cell.marked {
+      outline: 2px solid #ff8d77;
+    }
+    .cell.marked:before {
+      content: "✕";
+      position: absolute;
+      right: 4px;
+      bottom: 1px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ff8d77;
+    }
+    #commit {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    #bag #commit button {
+      margin: 0;
+    }
+    #bag #apply:enabled {
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+    }
+    #flasks {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      margin: 0 3px 6px;
+    }
+    #bag .flask {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 44px;
+      margin: 0;
+      padding: 4px 2px;
+      font-size: 12px;
+      color: #eddfc5;
+      background: #0b1d27;
+      border: 1px solid #2c4a57;
+      border-radius: 8px;
+    }
+    #bag .flask:disabled {
+      opacity: 0.45;
+    }
+    #bag .flask > * {
+      flex: none;
+      width: auto;
+      margin: 0;
+      white-space: nowrap;
+    }
+    #bag .flask svg {
+      width: 16px;
+      height: 16px;
+    }
+    html.slim #bag .flask svg {
+      display: none;
+    }
+    .cells {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+      max-height: 212px;
+      padding: 3px;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .cells p {
+      display: block;
+      grid-column: 1 / -1;
+      margin: 6px 0;
+    }
+    #pageVault .cells {
+      max-height: 172px;
+    }
+    #vaultNote {
+      display: block;
+      margin: 4px 0 8px;
+      font-size: 13px;
+    }
+    #bag .cell.picked {
+      outline: 2px solid #7ef0c8;
+      background: #1e4a44;
+    }
+    .tones {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    #bag .tones button {
+      margin: 0;
+      padding: 0;
+      border-color: var(--rare);
+      color: var(--rare);
+      font-size: 13px;
+    }
+    #bag .tones button[aria-pressed="true"] {
+      background: var(--rare);
+      color: #14202a;
+    }
+    #detail .warn {
+      color: #ff9d87;
+    }
+    .cell .plus,
+    .cell .worn {
+      position: absolute;
+      bottom: 1px;
+      right: 3px;
+      font: 700 11px system-ui;
+      color: #fff3c4;
+      text-shadow: 0 0 3px #000;
+    }
+    .cell .worn {
+      top: 1px;
+      bottom: auto;
+      font-size: 9px;
+    }
+    .cell.mixed:not(.marked):before {
+      content: "◆";
+      position: absolute;
+      left: 3px;
+      bottom: 0;
+      font-size: 9px;
+      color: #8ff0e0;
+    }
+    /* Đồ vàng: vệt sáng quét qua ô */
+    #bag .cell.shine {
+      background:
+        linear-gradient(115deg, transparent 40%, #fff6cfb0 50%, transparent 60%)
+          120% 0 / 260% 100% no-repeat,
+        radial-gradient(circle, #6a531c, #1c1a14);
+      box-shadow: 0 0 7px #ffc93c88;
+      animation: shine 2.8s linear infinite;
+    }
+    @keyframes shine {
+      60%,
+      100% {
+        background-position:
+          -40% 0,
+          0 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #bag .cell.shine {
+        animation: none;
+      }
+    }
+    #stones,
+    .bill {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+    }
+    #stones {
+      max-height: 74px;
+      margin: 0 3px 6px;
+      overflow: auto;
+    }
+    .gem {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: #0b1d27;
+      color: #dfe8e2;
+      font-size: 12px;
+    }
+    .gem .plate,
+    .ware .plate {
+      flex: none;
+      width: 26px;
+      height: 26px;
+    }
+    .gem svg,
+    .ware svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+    }
+    .gem.lack {
+      color: #ff9d87;
+    }
+    #bag .picks {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    #bag .picks button {
+      margin: 0;
+      padding: 2px;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+    #bag .picks button[aria-pressed="true"] {
+      background: #edc481;
+      color: #142634;
+    }
+    /* Ba cột là ba hạng đá, sáu hàng là sáu hướng */
+    #bag #mixes {
+      grid-template-rows: repeat(6, auto);
+      grid-auto-flow: column;
+    }
+    #forgeCells {
+      max-height: 150px;
+      margin: 8px 0;
+    }
+    #forgeCells[hidden] {
+      display: none;
+    }
+    #forgeBox {
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+    }
+    #forgeBox p,
+    #forgeBox ul {
+      display: block;
+      margin: 0;
+      line-height: 1.45;
+    }
+    #forgeBox ul {
+      padding: 0;
+      list-style: none;
+      columns: 2;
+    }
+    #forgeBox .up {
+      color: #6df09a;
+      font-style: normal;
+    }
+    #forgeBox .warn {
+      color: #ffb08f;
+    }
+    #forgeBox .poor {
+      opacity: 0.6;
+    }
+    #bag #forgeBox .act:enabled {
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+    }
+    .ware {
+      display: grid;
+      grid-template-columns: 20px 1fr auto 104px;
+      align-items: center;
+      gap: 8px;
+    }
+    #bag .ware button {
+      margin: 0;
+    }
+    #refine[hidden] {
+      display: none;
+    }
+    #leave {
+      display: grid;
+      gap: 8px;
+    }
+    /* ---------- Chọn nhân vật ---------- */
+    #roster[hidden],
+    #nick[hidden],
+    #roles[hidden],
+    #roles [hidden],
+    #fetching[hidden],
+    #menuNote:empty {
+      display: none !important;
+    }
+    #roster {
+      display: grid;
+      gap: 5px;
+    }
+    #roster div {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 5px;
+    }
+    #roster button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
+      margin: 0;
+      padding: 4px 12px;
+      background-color: #0d2335d9;
+    }
+    #roster button.active {
+      background-color: #5b4a26;
+    }
+    #roster button b {
+      display: block;
+      width: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    #roster button span {
+      flex: none;
+      font-size: 12px;
+      font-weight: 500;
+      color: #d3e2e4;
+    }
+    #roster .erase {
+      min-width: 44px;
+      justify-content: center;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+    #roster .sure {
+      background-color: #a5372a;
+      color: #fff;
+    }
+    #menuNote {
+      display: block;
+      color: #ffc978;
+      font-size: 13px;
+    }
+    #points {
+      display: block;
+      margin: 4px 0 8px;
+      color: #ffc978;
+    }
+    .attribute {
+      display: grid;
+      grid-template-columns: 1fr 44px 40px 44px 48px;
+      gap: 5px;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 1px solid #24404c;
+    }
+    .attribute b,
+    .attribute small {
+      display: block;
+      width: auto;
+    }
+    .attribute small {
+      color: #a9c4c2;
+      letter-spacing: 0;
+      font-size: 12px;
+    }
+    .attribute output {
+      text-align: center;
+      line-height: 1.1;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+    .attribute .up,
+    .attribute .up small {
+      color: #6df09a;
+    }
+    #bag .attribute button {
+      margin: 0;
+      padding: 0;
+      min-height: 44px;
+      font-size: 16px;
+    }
+    #numbersheet {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 5px 12px;
+      margin: 14px 0 4px;
+      font-size: 14px;
+    }
+    #numbersheet dd {
+      margin: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #numbersheet .main {
+      color: #ffd98f;
+      font-weight: 700;
+    }
+    #pageArts[hidden],
+    #pageGear[hidden],
+    #pageStats[hidden],
+    #pageVault[hidden],
+    #pageStory[hidden] {
+      display: none;
+    }
+    #storyRoutes button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      color: #ffdfa3;
+      background: #193940;
+      border: 1px solid #997b50;
+    }
+    #storyRoutes small {
+      color: #b7e6da;
+      white-space: nowrap;
+    }
+    #pageStory p {
+      display: block;
+    }
+    #foresee {
+      display: block;
+      margin: 12px 0 0;
+      font-size: 13px;
+    }
+    #numbersheet em,
+    #artDetail em {
+      font-style: normal;
+      color: #6df09a;
+    }
+    #bag #tabs button {
+      font-size: 12px;
+      letter-spacing: -0.2px;
+    }
+    /* ---------- Bảng kỹ năng ---------- */
+    #pageArts h3 {
+      margin: 8px 0 4px;
+      font-size: 13px;
+      color: #ffda94;
+    }
+    #artPoints {
+      display: block;
+      margin: 0;
+      color: #ffc978;
+      font-size: 14px;
+    }
+    .arts {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
+    }
+    #bag .art {
+      position: relative;
+      margin: 0;
+      padding: 6px 2px;
+      border-color: #35505c;
+      border-radius: 9px;
+      background: #0c1f29;
+      line-height: 1.2;
+    }
+    .sigil {
+      display: block;
+      aspect-ratio: 1;
+      background: url("./assets/ky-nang.webp") 0 0 / 2000% 800%;
+    }
+    .art .sigil {
+      width: 46px;
+      margin: 0 auto 2px;
+    }
+    #artList.tiered .arts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #artList h3 {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    #artList h3 span {
+      font-size: 11px;
+      font-weight: 400;
+      color: #8fe0a8;
+    }
+    #artList h3 .shut {
+      color: #ffb08a;
+    }
+    .art.off .sigil {
+      filter: grayscale(0.75) brightness(0.62);
+    }
+    #bag .art.passive {
+      border-color: #668c83;
+    }
+    .art.passive .sigil {
+      filter: none;
+    }
+    .art.passive.off .sigil {
+      filter: brightness(0.88);
+    }
+    .art .tag {
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      z-index: 2;
+      padding: 1px 4px;
+      border-radius: 5px;
+      background: #4a5358;
+      color: #e2e8ea;
+      font: 700 9px/1.3 system-ui;
+    }
+    .art .buff {
+      background: #146452;
+      color: #dcffea;
+    }
+    .art.passive .tag {
+      background: #44306e;
+      color: #fff0cf;
+    }
+    .art .aoe {
+      background: #c8461c;
+      color: #fff4dc;
+    }
+    #bag .art.locked:before {
+      content: "🔒";
+      position: absolute;
+      z-index: 1;
+      left: 0;
+      right: 0;
+      top: 18px;
+      text-align: center;
+      font-size: 17px;
+    }
+    /* Nằm dưới hình để chừa góc phải cho dấu + */
+    .art.passive .tag {
+      left: 50%;
+      top: 38px;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    #artDetail .slots {
+      margin: 4px 0 8px;
+    }
+    #ascent {
+      white-space: pre-line;
+      color: #ffdc92;
+    }
+    #ascent[hidden] {
+      display: none;
+    }
+    .art svg {
+      display: block;
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 3px;
+    }
+    .art b {
+      display: block;
+      width: auto;
+      min-height: 2.4em;
+      font-size: 11px;
+      color: #fff0cc;
+    }
+    .art small {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0;
+      color: #ffd98f;
+    }
+    .art.off svg {
+      opacity: 0.4;
+    }
+    .art.off small {
+      color: #a9c4c2;
+    }
+    #bag .art.ready {
+      border-color: #6df09a;
+    }
+    .perk {
+      position: relative;
+      display: grid;
+    }
+    /* Nút học hoặc nâng cấp ở góc trên bên phải mỗi kỹ năng */
+    #bag .perk .plus {
+      position: absolute;
+      z-index: 3;
+      right: 0;
+      top: 0;
+      width: 28px;
+      height: 28px;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #c9ffd8;
+      border-radius: 9px;
+      background: #2fae5c;
+      color: #fff;
+      font: 700 21px/24px system-ui;
+      box-shadow: 0 1px 5px #0008;
+    }
+    .perk .plus:before {
+      content: "";
+      position: absolute;
+      inset: -5px 0 -8px -8px;
+    }
+    #bag .perk .plus:disabled {
+      border-color: #56686f;
+      background: #2b3b42;
+      color: #8b9da3;
+      opacity: 1;
+      box-shadow: none;
+      pointer-events: none;
+    }
+    #bag .art.chosen {
+      outline: 2px solid #ffe2a5;
+    }
+    #quick h3 {
+      margin: 8px 0 5px;
+    }
+    .niches,
+    #artDetail .slots {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 5px;
+    }
+    #bag .niche {
+      position: relative;
+      margin: 0;
+      padding: 5px 2px 3px;
+      border-color: #35505c;
+      border-radius: 9px;
+      background: #0c1f29;
+      line-height: 1.2;
+    }
+    #bag .niche[aria-pressed="true"],
+    #artDetail .slots .niche[aria-pressed="true"] {
+      border-color: #ffe2a5;
+      background: #2f4a45;
+      color: #ffe2a5;
+    }
+    .niche .sigil {
+      width: 42px;
+      max-width: 90%;
+      margin: 0 auto;
+    }
+    .niche small {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0;
+      color: #ffd98f;
+    }
+    .sigil.dim {
+      filter: grayscale(0.75) brightness(0.62);
+    }
+    #nicheEdit {
+      position: relative;
+      margin: 9px 0 4px;
+      padding: 9px 10px;
+      border: 1px solid #ffe2a5;
+      border-radius: 10px;
+      background: #0b1d27;
+    }
+    #nicheEdit .worn {
+      display: grid;
+      grid-template-columns: 50px minmax(0, 1fr) auto;
+      gap: 9px;
+      align-items: center;
+    }
+    #nicheEdit .worn p {
+      display: block;
+      margin: 0;
+      line-height: 1.3;
+    }
+    #nicheEdit strong {
+      display: block;
+      color: #ffdc92;
+      font-size: 14px;
+    }
+    #nicheEdit .worn small {
+      font-size: 11px;
+      letter-spacing: 0;
+    }
+    #bag #nicheSwap {
+      width: auto;
+      margin: 0;
+      padding: 0 10px;
+      font-size: 13px;
+    }
+    #nicheEdit .choices {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-top: 9px;
+    }
+    /* Mũi nhọn chỉ lên đúng ô đang sửa */
+    #nicheEdit:before {
+      content: "";
+      position: absolute;
+      left: calc(var(--at) * 16.67% - 6px);
+      top: -7px;
+      width: 11px;
+      height: 11px;
+      border: solid #ffe2a5;
+      border-width: 1px 0 0 1px;
+      background: #0b1d27;
+      transform: rotate(45deg);
+    }
+    #artDetail {
+      position: relative;
+      grid-column: 1 / -1;
+      margin: 5px 0 6px;
+      padding: 10px 12px;
+      border: 1px solid #ffe2a5;
+      border-radius: 10px;
+      background: #0b1d27;
+      font-size: 13px;
+    }
+    /* Mũi nhọn chỉ lên đúng kỹ năng đang xem */
+    #artDetail:before {
+      content: "";
+      position: absolute;
+      left: calc(var(--at) * 25% - 6px);
+      top: -7px;
+      width: 11px;
+      height: 11px;
+      border: solid #ffe2a5;
+      border-width: 1px 0 0 1px;
+      background: #0b1d27;
+      transform: rotate(45deg);
+    }
+    #artDetail strong {
+      color: #ffdc92;
+      font-size: 15px;
+    }
+    #artDetail p {
+      display: block;
+      margin: 3px 0 6px;
+    }
+    #artDetail dt {
+      white-space: nowrap;
+    }
+    #artDetail dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3px 12px;
+      margin: 0 0 8px;
+    }
+    #artDetail dd {
+      margin: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #bag #learn:enabled {
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+    }
+    /* ---------- Góc trên: nhân vật bên trái, gold và bản đồ bên phải ---------- */
+    #stats {
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 10px;
+      align-items: center;
+      width: 230px;
+      box-sizing: border-box;
+      padding: 7px 12px 7px 7px;
+      border-radius: 32px 14px 14px 32px;
+      line-height: 1.25;
+    }
+    #stats[hidden],
+    #gold[hidden] {
+      display: none;
+    }
+    #face {
+      position: static;
+      z-index: 0;
+      box-sizing: border-box;
+      width: 52px;
+      height: 52px;
+      border: 2px solid #c69a59;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 70%, #3f7482, #0d222c);
+    }
+    #who {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    #rank {
+      display: block;
+      font-size: 12px;
+      color: #ffdc92;
+    }
+    #stats .bar {
+      height: 12px;
+      margin-top: 3px;
+      line-height: 12px;
+      font-size: 10px;
+    }
+    #stats .bar span {
+      margin: 0;
+    }
+    #mini {
+      top: 18px;
+      right: 18px;
+      left: auto;
+    }
+    #gold {
+      position: fixed;
+      top: 18px;
+      right: 160px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      box-sizing: border-box;
+      padding: 0 12px 0 6px;
+      border: 1px solid #c69a59;
+      border-radius: 16px;
+      background: #0a222cf2;
+      color: #ffe08a;
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    #gold svg {
+      width: 21px;
+      height: 21px;
+    }
+    #stats.spare {
+      border-color: #6df09a;
+      box-shadow: 0 0 10px #6df09a99;
+    }
+    #quest {
+      white-space: pre-line;
+      color: #ffdc94;
+    }
+
+    :where(html.touch) #stats {
+      top: 8px;
+      left: 8px;
+      width: 182px;
+      gap: 8px;
+      grid-template-columns: 46px 1fr;
+      padding: 5px 10px 5px 5px;
+      border-radius: 29px 12px 12px 29px;
+    }
+    :where(html.touch) #face {
+      width: 46px;
+      height: 46px;
+    }
+    :where(html.touch) #mini {
+      top: 8px;
+      right: 8px;
+      width: 92px;
+      height: 92px;
+    }
+    :where(html.touch) #gold {
+      top: 8px;
+      right: 106px;
+      height: 28px;
+      padding: 0 9px 0 4px;
+      gap: 4px;
+      font-size: 12px;
+    }
+    :where(html.touch) #gold svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    /* ---------- Thanh nhiệm vụ, nút cài đặt và hàng nút biểu tượng ---------- */
+    #task[hidden] {
+      display: none;
+    }
+    #task {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(340px, calc(34 * var(--vw)));
+      min-height: 46px;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 5px 30px 5px 14px;
+      border: 1px solid #c69a59;
+      border-radius: 12px;
+      background: #0a222ce6;
+      color: #fff0cc;
+      line-height: 1.3;
+      touch-action: manipulation;
+    }
+    #task b,
+    #task span {
+      display: block;
+      width: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #task b {
+      font-size: 13px;
+      color: #ffdc92;
+    }
+    #task span {
+      font-size: 11px;
+      color: #a9c4c2;
+    }
+    #task:after {
+      content: "➤";
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #7ef0c8;
+    }
+    #stats > div {
+      min-width: 0;
+    }
+    #options #swap {
+      width: 100%;
+      margin: 14px 0 0;
+      background: #12303a;
+      color: #ffe2a5;
+      border: 1px solid #c69a59;
+    }
+    #setting {
+      position: fixed;
+      top: 58px;
+      right: 160px;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #c69a59;
+      border-radius: 12px;
+      background: #0b1c28e6;
+      touch-action: manipulation;
+    }
+    #auto svg,
+    #satchel svg,
+    #rest svg,
+    #setting svg {
+      display: block;
+      width: 27px;
+      height: 27px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+    #auto,
+    #satchel,
+    #rest {
+      position: fixed;
+    }
+    #auto.on svg path,
+    #rest.on svg path {
+      stroke: #0d2a24;
+    }
+    #auto kbd,
+    #satchel kbd,
+    #rest kbd {
+      position: absolute;
+      left: 4px;
+      top: 2px;
+      margin: 0;
+    }
+    :where(html.touch) #task {
+      top: 72px;
+      left: 8px;
+      transform: none;
+      width: 222px;
+      min-height: 44px;
+      padding: 4px 26px 4px 11px;
+    }
+    /* Ở màn hình đầu chưa có gold và bản đồ nên nút cài đặt nằm ở góc */
+    #menu:not([hidden]) ~ #setting {
+      top: 10px;
+      right: 10px;
+    }
+    :where(html.touch) #setting {
+      top: 42px;
+      right: 106px;
+      width: 40px;
+      height: 40px;
+    }
+    :where(html.flat.touch) #task {
+      top: 8px;
+      left: 200px;
+    }
+    /* ---------- Thanh dưới cùng: HP, MP, STM, EXP ---------- */
+    #vitals {
+      left: 50%;
+      top: auto;
+      bottom: 0;
+      transform: translateX(-50%);
+      box-sizing: border-box;
+      width: min(804px, calc(100 * var(--vw)));
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px 5px;
+      padding: 6px 8px calc(5px + var(--safe));
+      border: 1px solid #c69a59;
+      border-bottom: 0;
+      border-radius: 12px 12px 0 0;
+      background: linear-gradient(#24343c, #0b161d);
+      box-shadow: inset 0 1px #ffe2a540;
+    }
+    #vitals .bar {
+      height: 18px;
+      line-height: 18px;
+      font-size: 12px;
+    }
+    #vitals .bar span {
+      margin: 0;
+      white-space: nowrap;
+    }
+    #vitals .bar b {
+      position: absolute;
+      left: 0;
+    }
+    #vitals .sp span {
+      padding-left: 24px;
+    }
+    #vitals .xp {
+      grid-column: 1 / -1;
+      height: 13px;
+      line-height: 13px;
+      font-size: 11px;
+    }
+    .bar.xp i {
+      background: linear-gradient(#ffe38a, #e0a02c 55%, #96621a);
+    }
+    #tuneArts[hidden],
+    #arts[hidden],
+    #rest[hidden] {
+      display: none;
+    }
+    #arts button {
+      position: relative;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid #c69a59;
+      background: radial-gradient(circle at 50% 30%, #24505f, #0a1c27);
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #arts svg {
+      display: block;
+      width: 62%;
+      height: 62%;
+      margin: 19%;
+      pointer-events: none;
+    }
+    #arts .sigil {
+      width: 100%;
+      pointer-events: none;
+    }
+    #arts .cooling .sigil,
+    #arts .unlearned .sigil {
+      filter: grayscale(0.7) brightness(0.45);
+    }
+    #arts kbd {
+      z-index: 1;
+      position: absolute;
+      left: 4px;
+      top: 2px;
+    }
+    #arts span {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font: 700 14px system-ui;
+      color: #fff;
+      text-shadow: 0 0 4px #000;
+    }
+    /* Bóng tối quét theo thời gian hồi chiêu */
+    #arts .cooling:after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: conic-gradient(#040b10c4 calc(var(--left) * 360deg), #0000 0);
+      z-index: 0;
+    }
+    #arts .cooling svg {
+      opacity: 0.3;
+    }
+    #arts .cooling span {
+      z-index: 1;
+    }
+    #arts .dry {
+      filter: grayscale(0.8);
+    }
+    #arts .unlearned {
+      border-style: dashed;
+      border-color: #6d8792;
+    }
+    #arts .unlearned svg {
+      opacity: 0.3;
+    }
+    #arts .lit {
+      box-shadow: 0 0 12px #ffd66b;
+      border-color: #fff0b0;
+    }
+    /* Sao lấp lánh trên ô chiêu đang dùng và ô đang sửa */
+    .glint {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: none;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .spark .glint,
+    .niche .glint {
+      display: block;
+    }
+    .glint:before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow:
+        inset 0 0 6px 2px #fff3b8,
+        inset 0 0 16px 4px #ffb93fb0;
+      animation: gleam 0.7s ease-out both;
+    }
+    .glint u {
+      position: absolute;
+      left: calc(var(--x) * 1% - 8px);
+      top: calc(var(--y) * 1% - 8px);
+      width: 16px;
+      height: 16px;
+      background: radial-gradient(circle, #fff 25%, #ffe58a 60%, #ffc23c);
+      clip-path: polygon(
+        50% 0,
+        58% 42%,
+        100% 50%,
+        58% 58%,
+        50% 100%,
+        42% 58%,
+        0 50%,
+        42% 42%
+      );
+      animation: twinkle 0.5s calc(var(--n) * 0.07s) ease-in-out both;
+    }
+    .glint u:nth-child(1) {
+      --x: 24;
+      --y: 26;
+      --n: 0;
+    }
+    .glint u:nth-child(2) {
+      --x: 78;
+      --y: 34;
+      --n: 1;
+    }
+    .glint u:nth-child(3) {
+      --x: 50;
+      --y: 80;
+      --n: 2;
+    }
+    .glint u:nth-child(4) {
+      --x: 20;
+      --y: 64;
+      --n: 3;
+    }
+    .glint u:nth-child(5) {
+      --x: 54;
+      --y: 16;
+      --n: 4;
+    }
+    .glint u:nth-child(6) {
+      --x: 80;
+      --y: 68;
+      --n: 5;
+    }
+    .niche .glint u {
+      animation: twinkle 1.8s calc(var(--n) * 0.3s) ease-in-out infinite both;
+    }
+    .niche .glint:before {
+      animation: none;
+      opacity: 0.5;
+    }
+    #arts .spark {
+      border-color: #fff0b0;
+      box-shadow:
+        0 0 6px 2px #ffe58a,
+        0 0 20px 6px #ff9d2ea0;
+    }
+    @keyframes twinkle {
+      0%,
+      100% {
+        transform: scale(0) rotate(-30deg);
+        opacity: 0;
+      }
+      50% {
+        transform: scale(1) rotate(20deg);
+        opacity: 1;
+      }
+    }
+    @keyframes gleam {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+    /* Nút nhỏ mở phần đổi kỹ năng, đứng cạnh các ô */
+    #tuneArts {
+      position: fixed;
+      box-sizing: border-box;
+      width: 34px;
+      height: 34px;
+      margin: 0;
+      padding: 5px;
+      border: 1px solid #c69a59;
+      border-radius: 50%;
+      background: #0b1c28e6;
+      touch-action: manipulation;
+    }
+    #tuneArts svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    :where(html.touch) #tuneArts {
+      right: 156px;
+      bottom: calc(176px + var(--safe));
+    }
+    :where(html.desk) #tuneArts {
+      left: calc(50% - 361px);
+      bottom: 62px;
+    }
+    #arts .held {
+      filter: brightness(1.35);
+    }
+    #rest {
+      position: fixed;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #c69a59;
+      background: #0b1c28e6;
+      color: #ffe2a5;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      touch-action: manipulation;
+    }
+    #rest.on {
+      border-color: #7ef0c8;
+      color: #0d2a24;
+      background: linear-gradient(#a8ffe0, #4fc79c);
+    }
+    #vitals.tired .sp {
+      border-color: #ffd23f;
+      box-shadow: 0 0 9px #ffd23f;
+    }
+    #options {
+      box-sizing: border-box;
+      width: min(420px, calc(calc(100 * var(--vw)) - 20px));
+      max-height: calc(calc(100 * var(--vh)) - 20px);
+      overflow: auto;
+      padding: 16px;
+      border: 1px solid #be965d;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #183642, #091923);
+      color: #fff0cc;
+    }
+    #options::backdrop {
+      background: #020c16ab;
+    }
+    #options h2 {
+      margin: 0;
+      color: #ffda94;
+      font-family: Georgia, serif;
+    }
+    #options h3 {
+      margin: 14px 0 6px;
+      font-size: 14px;
+      color: #ffda94;
+    }
+    .picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #options button {
+      flex: 1 0 auto;
+      width: auto;
+      min-height: 44px;
+      margin: 0;
+      padding: 0 12px;
+      border: 1px solid #48636f;
+      border-radius: 9px;
+      background: #0c1f29;
+      color: #c9dad8;
+      font-size: 13px;
+      text-align: center;
+      touch-action: manipulation;
+    }
+    #options button[aria-pressed="true"] {
+      border-color: #7ef0c8;
+      background: #1e4a44;
+      color: #d9fff1;
+      font-weight: 700;
+    }
+    .sip {
+      display: grid;
+      grid-template-columns: 40px 1fr 74px;
+      gap: 10px;
+      align-items: center;
+      min-height: 44px;
+      font-size: 14px;
+    }
+    .loud {
+      grid-template-columns: 78px 1fr 48px;
+    }
+    #optionsBody p {
+      display: block;
+      margin: 6px 0 0;
+      font-size: 12px;
+    }
+    .sip input {
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      accent-color: #edc481;
+    }
+    .sip output {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #options #optionsClose {
+      width: 100%;
+      margin-top: 12px;
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    #numbers .heal {
+      color: #7dffb8;
+    }
+    #numbers .dodge {
+      color: #d6ecff;
+    }
+
+    :where(html.desk) #auto,
+    :where(html.desk) #satchel,
+    :where(html.desk) #rest,
+    :where(html.desk) #belt,
+    :where(html.desk) #arts {
+      bottom: 56px;
+    }
+    :where(html.desk) #arts {
+      position: fixed;
+      display: flex;
+      gap: 5px;
+      left: calc(50% - 317px);
+    }
+    :where(html.desk) #arts button {
+      width: 46px;
+      height: 46px;
+      border-radius: 9px;
+    }
+    :where(html.desk) #belt {
+      left: calc(50% - 8px);
+      transform: none;
+    }
+    :where(html.desk) #belt button {
+      width: 42px;
+      height: 46px;
+    }
+    :where(html.desk) #auto,
+    :where(html.desk) #satchel,
+    :where(html.desk) #rest {
+      width: 86px;
+      height: 46px;
+      border-radius: 9px;
+      font-size: 12px;
+    }
+    :where(html.desk) #auto {
+      left: calc(50% - 358px);
+    }
+    :where(html.desk) #satchel {
+      left: calc(50% + 136px);
+    }
+    :where(html.desk) #rest {
+      left: calc(50% + 316px);
+    }
+    :where(html.desk) #arts[hidden] {
+      display: none;
+    }
+    :where(html.desk) #talk,
+    :where(html.desk) #dialog,
+    :where(html.desk) #help:not(.notice) {
+      bottom: 118px;
+    }
+
+    :where(html.touch) #vitals {
+      width: calc(100 * var(--vw));
+      padding: 4px 5px calc(3px + var(--safe));
+      gap: 2px 4px;
+      border-radius: 0;
+      border-width: 1px 0 0;
+    }
+    :where(html.touch) #vitals .bar {
+      height: 16px;
+      line-height: 16px;
+      font-size: 11px;
+    }
+    :where(html.touch) #vitals .xp {
+      height: 12px;
+      line-height: 12px;
+      font-size: 10px;
+    }
+    :where(html.touch) #stick {
+      left: 12px;
+      bottom: calc(50px + var(--safe));
+    }
+    :where(html.touch) #arts button {
+      position: fixed;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border-width: 2px;
+    }
+    :where(html.touch) #arts #attack {
+      right: 12px;
+      width: 80px;
+      height: 80px;
+      bottom: calc(50px + var(--safe));
+      border: 3px solid #ffe2a5;
+    }
+    :where(html.touch) #arts #wave {
+      right: 96px;
+      bottom: calc(50px + var(--safe));
+    }
+    :where(html.touch) #arts #art1 {
+      right: 96px;
+      bottom: calc(108px + var(--safe));
+    }
+    :where(html.touch) #arts #art2 {
+      right: 36px;
+      bottom: calc(134px + var(--safe));
+    }
+    :where(html.touch) #arts #art3 {
+      right: 96px;
+      bottom: calc(166px + var(--safe));
+    }
+    :where(html.touch) #arts #art4 {
+      right: 36px;
+      bottom: calc(192px + var(--safe));
+    }
+    :where(html.touch) #belt {
+      left: 134px;
+      transform: none;
+      bottom: calc(60px + var(--safe));
+      gap: 2px;
+    }
+    :where(html.touch) #belt button {
+      width: 33px;
+      height: 44px;
+    }
+    :where(html.touch) #belt svg {
+      width: 20px;
+      height: 20px;
+      margin-top: 6px;
+    }
+    :where(html.touch) #perf {
+      bottom: calc(38px + var(--safe));
+    }
+    :where(html.touch) #auto,
+    :where(html.touch) #satchel,
+    :where(html.touch) #rest {
+      right: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 11px;
+      line-height: 1.15;
+      bottom: calc(174px + var(--safe));
+    }
+    :where(html.touch) #auto {
+      left: 52px;
+    }
+    :where(html.touch) #rest {
+      left: 98px;
+    }
+    :where(html.touch) #satchel {
+      left: 144px;
+    }
+    :where(html.touch) #talk,
+    :where(html.touch) #dialog,
+    :where(html.touch) #help {
+      bottom: calc(254px + var(--safe));
+    }
+    :where(html.touch) #dialog {
+      max-height: calc(calc(100 * var(--vh)) - 300px);
+    }
+
+    :where(html.flat) #talk,
+    :where(html.flat) #dialog {
+      bottom: calc(46px + var(--safe));
+    }
+    :where(html.flat) #dialog {
+      max-height: calc(70 * var(--vh));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #fallen {
+        animation: none;
+      }
+      .bar i {
+        transition: none;
+      }
+    }
+    /* ---------- Nút tự đánh cạnh nút cài đặt ---------- */
+    #auto {
+      box-sizing: border-box;
+      top: 58px;
+      right: 210px;
+      bottom: auto;
+      left: auto;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #c69a59;
+      border-radius: 12px;
+      background: #0b1c28e6;
+      touch-action: manipulation;
+    }
+    #auto.on {
+      background: linear-gradient(#a8ffe0, #4fc79c);
+    }
+    :where(html.touch) #auto {
+      top: 86px;
+      right: 106px;
+      bottom: auto;
+      left: auto;
+      width: 40px;
+      height: 40px;
+    }
+    :where(html.flat.touch) #auto {
+      top: 42px;
+      right: 150px;
+    }
+    :where(html.touch) #task {
+      width: min(222px, calc(100 * var(--vw) - 162px));
+    }
+    :where(html.touch) #rest {
+      left: 6px;
+    }
+    :where(html.touch) #satchel {
+      left: 52px;
+    }
+    :where(html.desk) #rest {
+      left: calc(50% + 226px);
+    }
+    #optionTabs {
+      margin-top: 12px;
+    }
+    #optionTabs[hidden] {
+      display: none;
+    }
+    /* ---------- Gợi ý thay trang bị tốt hơn ---------- */
+    #upgrade[hidden] {
+      display: none;
+    }
+    #upgrade {
+      position: fixed;
+      pointer-events: auto;
+      top: 122px;
+      left: 18px;
+      z-index: 2;
+      box-sizing: border-box;
+      width: 250px;
+      padding: 10px 12px;
+      border: 1px solid #6df09a;
+      border-radius: 12px;
+      background: #0a222cf2;
+      box-shadow: 0 0 14px #6df09a55;
+      color: #fff0cc;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    #upgrade p,
+    #upgrade b,
+    #upgrade small {
+      display: block;
+      margin: 0;
+      font-size: 12px;
+    }
+    #upgrade p {
+      color: #8ff2b4;
+      font-weight: 700;
+    }
+    #upgrade b {
+      font-size: 14px;
+    }
+    #upgrade small {
+      letter-spacing: 0;
+      font-weight: 400;
+      color: #a9c4c2;
+    }
+    #upgrade dl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1px 8px;
+      margin: 6px 0;
+    }
+    #upgrade dt,
+    #upgrade dd {
+      white-space: nowrap;
+      font-size: 11.5px;
+    }
+    #upgrade dd {
+      margin: 0;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #upgrade .up {
+      color: #7dffb0;
+    }
+    #upgrade .down {
+      color: #ff9d87;
+    }
+    #upgrade div {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    #upgrade button {
+      width: auto;
+      min-height: 40px;
+      margin: 0;
+      padding: 0 6px;
+      border: 1px solid #48636f;
+      border-radius: 9px;
+      background: #0c1f29;
+      color: #c9dad8;
+      font-size: 13px;
+      text-align: center;
+      touch-action: manipulation;
+    }
+    #upgrade #upgradeYes {
+      border-color: #edc481;
+      background: #edc481;
+      color: #142634;
+      font-weight: 700;
+    }
+    :where(html.touch) #upgrade {
+      top: 132px;
+      left: 8px;
+      width: 236px;
+    }
+    :where(html.flat.touch) #upgrade {
+      top: 58px;
+      left: 200px;
+      width: 236px;
+    }
+    /* Máy hẹp dưới 380: ô thuốc lên cùng hàng ngồi nghỉ, túi đồ để khỏi đè nút kỹ năng */
+    :where(html.slim.touch) #belt {
+      left: 99px;
+      right: auto;
+      bottom: calc(176px + var(--safe));
+      gap: 3px;
+      transform: none;
+    }
+    :where(html.slim.touch) #belt button {
+      width: 34px;
+    }
+
+    #allies:not([hidden]) {
+      position:fixed;top:74px;left:50%;transform:translateX(-50%);width:min(260px,34vw);
+      max-height: min(26vh,228px);overflow-y:auto;touch-action:pan-y;
+    }
+    html.touch #allies:not([hidden]) {top:122px;left:8px;transform:none;width:min(200px,calc(100 * var(--vw) - 162px))}
+    html.flat.touch #allies:not([hidden]) {left:200px;top:58px;max-height:22vh}
+    #allies button {display:grid;grid-template-columns:minmax(0,1fr) 48%;align-items:center;gap:3px 6px;
+      padding:5px 8px;margin:2px 0;border:1px solid #927549;background:#071d29ee;color:#ffe5b5;font:600 13px system-ui}
+    #allies b {grid-row:span 2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+    #allies progress {display:block;height:8px;width:100%;border:0;border-radius:6px;overflow:hidden;appearance:none;background:#233646}
+    #allies progress::-webkit-progress-bar {background:#233646}
+    #allies progress::-webkit-progress-value {background:var(--fill)}
+    #allies progress::-moz-progress-bar {background:var(--fill)}
+    #teamStyle {padding:10px;background:#10252f;border-radius:10px}
+    #teamStyle label {display:flex;align-items:center;gap:10px;min-height:40px}
+    #teamStyle input {width:21px;height:21px;accent-color:#ffcf7e}
+    #teamStyle select {background:#173844;color:#ffdfac;border:1px solid #927549;border-radius:6px;padding:8px;margin-left:auto}
+    #profile button {width:auto;text-align:center;padding:10px 15px;float:right;margin:0}
+    #profile h2 {overflow-wrap:anywhere}
+    #profileGear div {display:flex;gap:8px;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #385058}
+    #profileGear strong {text-align:right}
+    #teamButton {
+      position:fixed; left:16px; top:154px; width:54px; height:44px; margin:0;padding:0;
+      font-size:13px; font-weight:700; text-align:center; border:1px solid #cba869; border-radius:12px; background:#132935ed;color:#ffe6ae;
+    }
+    html.touch #teamButton {left:98px;top:auto;bottom:calc(174px + var(--safe));width:44px}
+    #teamButton.pending {background:#ffd183;color:#202426}
+    #team button {width:auto;margin:0;padding:7px 11px;min-height:40px;font-size:14px}
+    #teamRows div {display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-top:1px solid #54706e;padding:10px 0}
+    #teamRows strong {width:100%;overflow-wrap:anywhere;color:#f6dca5}
+    #teamNote {color:#93ead4}
+    #closeTeam {float:right}
+    #profile,
+    #team,
+    #auth,
+    #promote {
+      box-sizing: border-box;
+      width: min(370px, 92vw);
+      max-height: 94dvh;
+      overflow: auto;
+      border: 1px solid #b18e51;
+      border-radius: 18px;
+      color: #f5edda;
+      background: linear-gradient(155deg, #163d46, #091c29 74%);
+      padding: 24px;
+      font: 15px system-ui;
+      box-shadow: 0 18px 70px #000a;
+    }
+    #profile::backdrop,
+    #team::backdrop,
+    #auth::backdrop,
+    #promote::backdrop {
+      background: #04111de0;
+      backdrop-filter: blur(6px);
+    }
+    #profile h2,
+    #team h2,
+    #auth h2,
+    #promote h2 {
+      font: 700 28px Georgia;
+      color: #ffdc9c;
+      margin: 8px 0 18px;
+    }
+    #auth small {
+      color: #99dfcb;
+      letter-spacing: 2px;
+      font-size: 11px;
+    }
+    #auth label:not([hidden]) {
+      display: block;
+      margin: 10px 0;
+    }
+    #auth input:not([type="checkbox"]) {
+      background: #071b24;
+      padding: 12px;
+      font-size: 16px;
+      width: 100%;
+      margin: 5px 0 0;
+    }
+    #auth input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+      accent-color: #f5c574;
+    }
+    #auth button,
+    #signOut {
+      min-height: 44px;
+      text-align: center;
+      font-weight: 600;
+    }
+    #authSubmit,
+    #confirmPromotion {
+      background: #ffda93;
+      color: #17232a;
+    }
+    #switchAuth {
+      border: 0;
+      background: transparent;
+      color: #94e3cc;
+    }
+    #authError {
+      color: #ffb69e;
+      display: block;
+      line-height: 1.4;
+    }
+    #authHelp {
+      display: block;
+      font: 13px/1.45 system-ui;
+      color: #c4d4d9;
+      margin-bottom: 12px;
+    }
+    #auth [hidden],
+    #changeUser[hidden], #signOut[hidden] {
+      display: none;
+    }
+    #accountActions {display:flex;gap:6px}
+    #changeUser {flex:0 0 36%;text-align:center}
+    #changeUser,#signOut {
+      min-height:42px;overflow-wrap:anywhere;
+      font-size: 13px;
+      padding: 6px;
+      color: #bce8e0;
+    }
+    #promote label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: #112e38;
+      border: 1px solid #46626a;
+      border-radius: 10px;
+      margin: 10px 0;
+      cursor: pointer;
+    }
+    #promote label:has(:checked) {
+      border-color: #edc37d;
+      background: #204849;
+    }
+    #promote input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      accent-color: #ffcd78;
+    }
+    #promote small {
+      display: block;
+      color: #afd2ce;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    #promote button {
+      min-height: 44px;
+      font-size: 14px;
+      text-align: center;
+      font-weight: 700;
+    }
+  </style>
+  <div id="stage">
+    <script>
+      // Khung chơi theo cài đặt xoay: tự động, ngang hoặc dọc. Điện thoại cầm khác hướng thì
+      // xoay cả khung; máy tính thì thu khung về đúng tỉ lệ ở giữa cửa sổ.
+      window.view = (() => {
+        const KEY = "lac-van-ky-cai-dat",
+          root = document.documentElement,
+          stage = document.getElementById("stage"),
+          phone = matchMedia("(pointer: coarse)").matches,
+          any = matchMedia("(any-pointer: coarse)").matches,
+          fine = matchMedia("(pointer: fine)").matches;
+        const view = {
+          phone,
+          w: innerWidth,
+          h: innerHeight,
+          turn: 0,
+          options: {
+            music: 50,
+            sfx: 70,
+            graphics: phone ? 1 : 2,
+            turn: "auto",
+          },
+          save() {
+            try {
+              localStorage.setItem(KEY, JSON.stringify(view.options));
+            } catch {}
+          },
+          fit() {
+            const W = innerWidth,
+              H = innerHeight,
+              want = view.options.turn,
+              off = (want === "tall" && W > H) || (want === "wide" && H > W);
+            view.turn = 0;
+            view.w = W;
+            view.h = H;
+            if (off && phone) {
+              view.turn = want === "wide" ? 90 : -90;
+              view.w = H;
+              view.h = W;
+            } else if (off && want === "tall")
+              view.w = Math.round(Math.min(W, (H * 9) / 16));
+            else if (off) view.h = Math.round(Math.min(H, (W * 9) / 16));
+            const { w, h } = view,
+              set = (k, v) => root.style.setProperty(k, v);
+            set("--vw", w / 100 + "px");
+            set("--vh", h / 100 + "px");
+            set("--turn", view.turn + "deg");
+            set("--safe", off ? "0px" : "env(safe-area-inset-bottom)");
+            stage.style.left = (W - w) / 2 + "px";
+            stage.style.top = (H - h) / 2 + "px";
+            const narrow = w <= 760;
+            for (const [k, on] of Object.entries({
+              touch: any || narrow,
+              coarse: any,
+              narrow,
+              slim: w < 380 && h >= w,
+              tall: narrow && h >= w,
+              mid: any || w <= 1000,
+              flat: h <= 530,
+              squat: h <= 520 && w > h,
+              desk: !narrow && fine,
+            }))
+              root.classList.toggle(k, on);
+          },
+          // Đổi độ dời trên màn hình thật sang độ dời trong khung
+          shift: (x, y) =>
+            view.turn === 90 ? [y, -x] : view.turn === -90 ? [-y, x] : [x, y],
+          // Điểm chạm tính từ góc trái trên của khung
+          at(e) {
+            const [x, y] = view.shift(
+              e.clientX - innerWidth / 2,
+              e.clientY - innerHeight / 2,
+            );
+            return [x + view.w / 2, y + view.h / 2];
+          },
+        };
+        try {
+          const old = JSON.parse(localStorage.getItem(KEY)) || {},
+            o = view.options;
+          for (const k of ["music", "sfx"])
+            if (old[k] >= 0 && old[k] <= 100) o[k] = +old[k];
+          if ([0, 1, 2].includes(old.graphics)) o.graphics = old.graphics;
+          if (["auto", "tall", "wide"].includes(old.turn)) o.turn = old.turn;
+        } catch {}
+        view.fit();
+        return view;
+      })();
+    </script>
+    <section id="menu">
+      <small>01　/　ĐẢO CHUÔNG</small>
+      <h1>PTmb</h1>
+      <p>
+        Chuông trời đã câm. Những hòn đảo đang chìm dần vào biển mây. Hãy thu
+        hồi ba mảnh âm và đánh thức Kình Đá.
+      </p>
+      <div id="choices">
+        <div id="roster" hidden></div>
+        <input
+          id="nick"
+          maxlength="16"
+          placeholder="Tên lữ khách"
+          aria-label="Tên lữ khách"
+        />
+        <div id="roles">
+          <button class="active"><b>Hiệp Sỹ</b>Đại kiếm</button
+          ><button><b>Cung Thủ</b>Tầm xa</button
+          ><button><b>Pháp Sư</b>Phép lửa</button
+          ><button><b>Thánh Nữ</b>Hồi máu, sét</button
+          ><button><b>Chiến Binh</b>Rìu</button
+          ><button><b>Kỵ Sỹ</b>Lưỡi hái</button
+          ><button><b>Phi Lao</b>Phóng lao</button
+          ><button><b>Kỹ Sư</b>Cơ khí</button>
+        </div>
+        <span id="fetching" role="status" hidden>Đang tải nhân vật…</span>
+        <span id="menuNote" role="status"></span>
+        <button id="go" disabled>Đang kết nối…</button>
+        <div id="accountActions"><button id="changeUser" hidden>Đổi tài khoản</button><button id="signOut" hidden></button></div>
+      </div>
+    </section>
+    <div id="hint">⟵　Kéo để xoay nhân vật　⟶</div>
+    <output id="perf" hidden></output>
+    <aside
+      hidden
+      id="stats"
+      role="button"
+      tabindex="0"
+      aria-label="Thông tin nhân vật"
+    >
+      <canvas id="face" width="96" height="96"></canvas>
+      <div>
+        <b id="who"></b><span id="rank"></span>
+        <div class="bar xp">
+          <i id="levelBar"></i><span id="levelText"></span>
+        </div>
+      </div>
+    </aside>
+    <div id="vitals" hidden>
+      <div class="bar hp">
+        <i id="hpBar"></i><b>HP</b><span id="hpText"></span>
+      </div>
+      <div class="bar mp">
+        <i id="mpBar"></i><b>MP</b><span id="mpText"></span>
+      </div>
+      <div class="bar sp">
+        <i id="spBar"></i><b>STM</b><span id="spText"></span>
+      </div>
+      <div class="bar xp">
+        <i id="xpBar"></i><b>EXP</b><span id="xpText"></span>
+      </div>
+    </div>
+    <div id="numbers" aria-hidden="true"></div>
+    <dialog id="bag" aria-labelledby="bagTitle">
+      <h2 id="bagTitle">Hành trang</h2>
+      <div id="tabs" role="tablist">
+        <button role="tab" data-page="pageGear" aria-selected="true">
+          Trang bị</button
+        ><button role="tab" data-page="pageStats" aria-selected="false">
+          Thuộc tính</button
+        ><button role="tab" data-page="pageArts" aria-selected="false">
+          Kỹ năng</button
+        ><button role="tab" data-page="pageVault" aria-selected="false">
+          Kho</button
+        ><button role="tab" data-page="pageStory" aria-selected="false">
+          Nhiệm vụ</button
+        ><button role="tab" data-page="pageForge" aria-selected="false">
+          Lò rèn
+        </button>
+      </div>
+      <div id="pageGear">
+        <div id="worn">
+          <div id="slot-helm"></div>
+          <div id="slot-weapon"></div>
+          <div id="slot-armor"></div>
+          <canvas
+            id="figure"
+            width="400"
+            height="432"
+            role="img"
+            aria-label="Nhân vật, vuốt để xoay"
+          ></canvas>
+          <span id="turnHint" aria-hidden="true">Vuốt để xoay</span>
+          <div id="slot-shield"></div>
+          <div id="slot-ring"></div>
+          <div id="slot-gloves"></div>
+          <div id="slot-bracer"></div>
+          <div id="slot-boots"></div>
+          <div id="slot-amulet"></div>
+        </div>
+        <div id="detail"></div>
+        <div id="sackHead" class="sack">
+          <b id="room"></b><button id="best">Trang bị nhanh</button
+          ><button id="scrap">Tách nhanh</button>
+        </div>
+        <div id="flasks"></div>
+        <div id="stones" aria-label="Đá nâng cấp"></div>
+        <div id="cells" class="cells"></div>
+      </div>
+      <div id="pageStats" hidden>
+        <p id="points"></p>
+        <div id="attributes"></div>
+        <div id="commit">
+          <button id="reset">Đặt lại</button><button id="apply">Áp dụng</button>
+        </div>
+        <p id="foresee"></p>
+        <dl id="numbersheet"></dl>
+      </div>
+      <div id="pageArts" hidden>
+        <p id="artPoints"></p>
+        <div id="quick"></div>
+        <div id="artList"></div>
+      </div>
+      <div id="pageVault" hidden>
+        <p id="vaultNote"></p>
+        <div class="sack">
+          <b id="vaultRoom"></b><button id="fetchAll">Chọn hết</button
+          ><button id="fetch"></button>
+        </div>
+        <div id="vaultCells" class="cells"></div>
+        <div class="sack">
+          <b id="bagRoom"></b><button id="storeAll">Chọn hết</button
+          ><button id="store"></button>
+        </div>
+        <div id="bagCells" class="cells"></div>
+      </div>
+      <div id="pageForge" hidden>
+        <div id="forgeTabs" class="picks"></div>
+        <div id="forgeCells" class="cells"></div>
+        <div id="forgeBox"></div>
+      </div>
+      <div id="pageStory" hidden>
+        <p id="quest"></p>
+        <p id="ascent" hidden></p>
+        <p id="journal"></p>
+        <div id="storyRoutes" aria-label="Đi theo cốt truyện"></div>
+        <p id="gear"></p>
+        <button id="drink"></button><button id="lamp"></button>
+      </div>
+      <p id="bagNote" role="status"></p>
+      <div id="leave">
+        <button id="packClose">Trở lại</button>
+      </div>
+    </dialog>
+    <div id="gold" hidden aria-label="Gold">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" fill="#f0b93a" stroke="#8a5a12" />
+        <circle cx="12" cy="12" r="6.6" fill="none" stroke="#fff0b8" />
+        <path d="M12 7.5l3.4 4.5-3.4 4.5L8.6 12z" fill="#fff0b8" />
+      </svg>
+      <span id="purse"></span>
+    </div>
+    <section id="allies" hidden aria-label="Đồng đội"></section>
+    <button id="task" hidden>
+      <b id="taskName"></b><span id="taskWhere"></span>
+    </button>
+    <button id="setting" aria-label="Cài đặt" title="Cài đặt"></button>
+    <dialog id="options" aria-labelledby="optionsTitle">
+      <h2 id="optionsTitle">Cài đặt</h2>
+      <div id="optionTabs" class="picks" role="tablist"></div>
+      <div id="optionsBody"></div>
+      <button id="swap">Đổi nhân vật</button>
+      <button id="optionsClose">Xong</button>
+    </dialog>
+    <footer hidden id="help"></footer>
+    <aside id="upgrade" aria-label="Trang bị tốt hơn" hidden></aside>
+    <div id="toast" role="status" hidden></div>
+    <div id="controls" hidden>
+      <div id="stick" role="group" aria-label="Cần di chuyển"><i></i></div>
+    </div>
+    <div id="arts" hidden aria-label="Kỹ năng">
+      <button id="attack"><kbd>␣</kbd><span></span></button
+      ><button id="wave"><kbd>Q</kbd><span></span></button
+      ><button id="art1"><kbd>R</kbd><span></span></button
+      ><button id="art2"><kbd>T</kbd><span></span></button
+      ><button id="art3"><kbd>C</kbd><span></span></button
+      ><button id="art4"><kbd>V</kbd><span></span></button>
+    </div>
+    <button
+      id="tuneArts"
+      hidden
+      aria-label="Đổi kỹ năng trong ô"
+      title="Đổi kỹ năng trong ô"
+    ></button>
+    <div id="belt" hidden aria-label="Thanh vật phẩm">
+      <button class="hp" aria-label="Uống thuốc HP">
+        <kbd>1</kbd><svg viewBox="0 0 24 24"><use href="#flask" /></svg
+        ><span id="hpCount"></span></button
+      ><button class="mp" aria-label="Uống thuốc MP">
+        <kbd>2</kbd><svg viewBox="0 0 24 24"><use href="#flask" /></svg
+        ><span id="mpCount"></span></button
+      ><button class="sp" aria-label="Uống thuốc STM">
+        <kbd>3</kbd><svg viewBox="0 0 24 24"><use href="#flask" /></svg
+        ><span id="spCount"></span>
+      </button>
+    </div>
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="flask" viewBox="0 0 24 24">
+        <path
+          d="M10 2.5h4V7l4 6v6.5a2 2 0 01-2 2H8a2 2 0 01-2-2V13l4-6z"
+          fill="none"
+          stroke="#f4ead0"
+          stroke-width="1.5"
+        />
+        <path
+          d="M7 13.5h10V19a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 017 19z"
+          fill="currentColor"
+        />
+      </symbol>
+    </svg>
+    <button
+      id="auto"
+      hidden
+      aria-pressed="false"
+      aria-label="Tự đánh"
+      title="Tự đánh"
+    >
+      <kbd>F</kbd>
+    </button>
+    <button id="teamButton" hidden title="Tổ đội (P)">Đội</button>
+    <button id="satchel" hidden aria-label="Túi đồ" title="Túi đồ">
+      <kbd>B</kbd>
+    </button>
+    <button
+      id="rest"
+      hidden
+      aria-pressed="false"
+      aria-label="Ngồi nghỉ"
+      title="Ngồi nghỉ"
+    >
+      <kbd>X</kbd>
+    </button>
+    <div id="fallen" role="alertdialog" aria-labelledby="fallenTitle" hidden>
+      <strong id="fallenTitle">Bạn đã bị hạ gục</strong>
+      <p id="fallenText"></p>
+      <button id="rise"></button>
+    </div>
+    <button id="mini" hidden aria-label="Mở bản đồ thế giới">
+      <canvas width="192" height="192"></canvas>
+    </button>
+    <div id="world" role="dialog" aria-label="Bản đồ thế giới" hidden>
+      <header>
+        <span id="worldTitle">Bản đồ thế giới</span
+        ><span id="mapTabs"
+          ><button id="mapHere" aria-pressed="true">Khu này</button
+          ><button id="mapAll" aria-pressed="false">Thế giới</button></span
+        ><button id="shut">Đóng</button>
+      </header>
+      <div id="areaBox">
+        <strong id="areaName"></strong>
+        <canvas id="area" aria-label="Bản đồ khu vực, chạm để đi tới"></canvas>
+        <small>Chạm vào bản đồ để đi tới đó. Vạch vàng là đường sẽ đi.</small>
+      </div>
+      <div id="sheet" hidden>
+        <svg id="links" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path id="way" />
+        </svg>
+        <div id="places"></div>
+        <svg id="youAre" viewBox="-12 -13 24 26" aria-label="Vị trí của bạn">
+          <path d="M0-11 8 9 0 4-8 9z" />
+        </svg>
+      </div>
+    </div>
+    <button id="talk" hidden></button>
+    <div id="dialog" role="dialog" aria-labelledby="speaker" hidden>
+      <strong id="speaker"></strong>
+      <p id="speech" aria-live="polite"></p>
+      <span id="receipt" role="status"></span><button id="service"></button
+      ><button id="refine" hidden>Nâng cấp trang bị · Mua đá</button>
+      <div><button id="bye">Đóng</button><button id="next"></button></div>
+    </div>
+  </div>
+  <script type="importmap">
+    { "imports": { "three": "./three.module.js" } }
+  </script>
+  <dialog id="profile" aria-labelledby="profileName">
+    <button id="closeProfile">Đóng</button>
+    <h2 id="profileName"></h2>
+    <p id="profileInfo"></p>
+    <p id="profileStats"></p>
+    <div id="profileGear"></div>
+  </dialog>
+  <dialog id="team" aria-labelledby="teamTitle">
+    <button id="closeTeam">Đóng</button>
+    <h2 id="teamTitle">Tổ đội</h2>
+    <p>Đồng đội còn sống trên cùng bản đồ nhận EXP dù ở xa. Tự di chuyển để dừng theo sau.</p>
+    <div id="teamStyle">
+      <label>Khoảng cách theo sau
+        <select id="spacing">
+          <option>1</option><option selected>2</option><option>3</option>
+          <option>4</option><option>5</option><option>6</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="assist">Chiến đấu cùng khi theo sau</label>
+      <small>Tự đánh quái gần, buff, hồi HP khi còn 60% trở xuống và hồi sinh nếu có chiêu phù hợp trong cài đặt tự đánh.</small>
+    </div>
+    <p id="teamNote" role="status"></p>
+    <div id="teamRows"></div>
+  </dialog>
+  <dialog id="promote" aria-labelledby="promoteTitle">
+    <form id="pointsChoice">
+      <h2 id="promoteTitle"></h2>
+      Bạn muốn hoàn điểm để phân bổ lại không?
+      <label
+        ><input id="refundAttrs" type="checkbox" /><span
+          >Thuộc tính<small
+            >Trả các chỉ số về mức ban đầu của nghề.</small
+          ></span
+        ></label
+      >
+      <label
+        ><input id="refundArts" type="checkbox" /><span
+          >Kỹ năng<small
+            >Giữ kỹ năng khởi đầu. Đặt lại ô nhanh, bỏ buff và linh thú đã
+            gọi.</small
+          ></span
+        ></label
+      >
+      <small
+        >Chọn một, cả hai hoặc để trống để giữ nguyên. Chỉ chọn một lần mỗi
+        hạng.</small
+      >
+      <button id="confirmPromotion" type="submit"></button>
+      <button id="cancelPromotion" type="button">Quay lại</button>
+    </form>
+  </dialog>
+  <dialog id="auth" aria-labelledby="authTitle">
+    <form id="credentials" method="post">
+      <small>PTmb　·　LẠC VÂN KÝ</small>
+      <h2 id="authTitle">Đăng nhập</h2>
+      <span id="authHelp"
+        >Nhân vật được lưu trên máy chủ tại nhà. Kết nối Wi-Fi dùng HTTP, hãy
+        dùng mật khẩu riêng cho game.</span
+      >
+      <label
+        >Tên tài khoản<input
+          id="username"
+          autocomplete="username"
+          required
+          minlength="3"
+          maxlength="24"
+          placeholder="3–24 ký tự, không dấu"
+          autocapitalize="none"
+          spellcheck="false"
+      /></label>
+      <label
+        >Mật khẩu<input
+          id="password"
+          type="password"
+          required
+          minlength="8"
+          maxlength="96"
+          autocomplete="current-password"
+          placeholder="Tối thiểu 8 ký tự"
+      /></label>
+      <label id="repeatLabel" hidden
+        >Nhập lại mật khẩu<input
+          id="repeatPassword"
+          type="password"
+          autocomplete="new-password"
+          maxlength="96"
+          disabled
+      /></label>
+      <label id="legacyLabel" hidden
+        ><input type="checkbox" id="legacy" /> Nhận nhân vật cũ của trình duyệt
+        này</label
+      >
+      <label><input type="checkbox" id="remember" checked> Ghi nhớ 30 ngày trên máy này</label>
+      <div id="savedLogins"></div>
+      <span id="authError" role="alert"></span>
+      <button id="authSubmit">Đăng nhập</button>
+      <button type="button" id="switchAuth">Chưa có tài khoản? Đăng ký</button>
+    </form>
+  </dialog>
+  <script type="module" src="./online.js"></script>
+</html>
